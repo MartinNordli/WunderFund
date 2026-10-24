@@ -1,0 +1,1 @@
+{"id": "hooktest2", "parent_ids": [], "operator": null, "strategy_arm": "hook_test", "hypothesis": "stop hook fires", "git_ref": null, "config_hash": null, "seed": null, "env_image": null, "model_family": null, "core_techniques": []}

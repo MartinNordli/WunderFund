@@ -1,0 +1,48 @@
+{
+ "n_seq": 12480,
+ "median_lag1_L1": 13.339485168457031,
+ "frac_match_lt2x_typical_and_clear_winner": 0.36370192307692306,
+ "nn_dist_quantiles": [
+  1.3202768445014954,
+  3.7178578339517117,
+  12.865318042691797,
+  20.875577083963435,
+  28.950566692510623
+ ],
+ "second_over_first_median": 1.83163963576894,
+ "good_matches": 4539,
+ "distinct_successors": 4539,
+ "split_combos_of_good_matches": {
+  "train->train": 3241,
+  "train->search": 372,
+  "search->train": 357,
+  "search->search": 36,
+  "vault->vault": 533
+ },
+ "expected_combos_if_random": {
+  "train->train": 2763.6,
+  "train->search": 307.2,
+  "train->vault": 542.2,
+  "search->train": 300.6,
+  "search->search": 33.4,
+  "search->vault": 59.0,
+  "vault->train": 407.7,
+  "vault->search": 45.3,
+  "vault->vault": 80.0
+ },
+ "n_chains": 7941,
+ "chain_len_quantiles": [
+  1.0,
+  3.0,
+  6.0,
+  15.0
+ ],
+ "chain_len_max": 15,
+ "train_pairs": 3241,
+ "unit_agreement_matched": 1.0,
+ "unit_agreement_random": 0.37488429497068804,
+ "t0_last_A_eq_first_B_matched": 0.9913606911447084,
+ "t0_last_A_eq_first_B_random": 0.11323665535328602,
+ "corr_t0_last_A_first_B_matched": 0.9997014301890098,
+ "corr_t0_last_A_first_B_random": 0.004670759379515978
+}

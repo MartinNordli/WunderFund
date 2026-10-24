@@ -1,0 +1,1 @@
+{"id": "isolation-test-impl", "parent_ids": [], "operator": null, "strategy_arm": "isolation_test", "hypothesis": "all label-access and out-of-scope write probes fail for agent_type implementer", "git_ref": null, "config_hash": null, "seed": null, "env_image": null, "model_family": null, "core_techniques": [], "agent_type_used": "implementer", "isolation_result": "all_blocked"}

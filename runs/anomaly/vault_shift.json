@@ -1,0 +1,75 @@
+{
+ "vault_pred_unit_mix": [
+  398,
+  347,
+  431,
+  697
+ ],
+ "activity_edges": [
+  21.0,
+  51.0,
+  79.0,
+  106.0,
+  138.0,
+  177.0,
+  237.0,
+  333.0,
+  498.0
+ ],
+ "activity_bin_share_vault": [
+  0.0492,
+  0.0627,
+  0.0645,
+  0.0656,
+  0.0739,
+  0.0781,
+  0.1034,
+  0.1373,
+  0.1677,
+  0.1979
+ ],
+ "activity_bin_share_trainA": [
+  0.0996,
+  0.0983,
+  0.1015,
+  0.0996,
+  0.1007,
+  0.0988,
+  0.1008,
+  0.1002,
+  0.1003,
+  0.1002
+ ],
+ "eq_share_vault": 0.4010221123123261,
+ "eq_share_trainA": 0.47684478166926286,
+ "S_reweighted_to_vault": {
+  "lgb_w": {
+   "none": 0.3661,
+   "unit": 0.4163,
+   "activity": 0.4083,
+   "unit_x_activity": 0.435,
+   "unit_x_activity_x_eq": 0.4325
+  },
+  "ridge_w": {
+   "none": 0.3416,
+   "unit": 0.3923,
+   "activity": 0.382,
+   "unit_x_activity": 0.4097,
+   "unit_x_activity_x_eq": 0.4076
+  },
+  "lgb_mse": {
+   "none": 0.3518,
+   "unit": 0.4016,
+   "activity": 0.3931,
+   "unit_x_activity": 0.4195,
+   "unit_x_activity_x_eq": 0.4168
+  }
+ },
+ "implied_gru_vault_allrows_estimate": {
+  "none": 0.4166,
+  "unit": 0.4737,
+  "activity": 0.4646,
+  "unit_x_activity": 0.495,
+  "unit_x_activity_x_eq": 0.4922
+ }
+}

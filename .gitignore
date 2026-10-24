@@ -14,3 +14,4 @@ __pycache__/
 runs/*/logs/check_rowbyrow_preds.npy
 runs/*/score.json.bak
 runs/*/logs_stdout.txt
+runs/_hook_events.jsonl

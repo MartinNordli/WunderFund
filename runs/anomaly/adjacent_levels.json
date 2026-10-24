@@ -1,0 +1,10 @@
+{
+ "share_search_seqs_with_matched_train_neighbour": 0.5570216776625825,
+ "corr_wmean_t0_adjacent": 0.4507685684801878,
+ "corr_wmean_t0_random_same_unit": 0.3907345044976155,
+ "corr_std_t0_adjacent": 0.513101426092938,
+ "corr_std_t0_random_same_unit": 0.08694777232796941,
+ "corr_zero_share_t0_adjacent": 0.6249318102511404,
+ "corr_zero_share_t0_random_same_unit": 0.5259663052957779,
+ "n_pairs": 3241
+}

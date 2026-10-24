@@ -43,5 +43,5 @@ creates. If |gain_norm| > 3, this is a surprise: stop at checkpoint 4 after the 
 - notes/progress.md: Current best, Running, Next, Open questions, Last checkpoint.
 - If it is a new best: re-invoke anomaly-hunter for error analysis, and consider an LB submission
   (keep >= 3 of the 5 daily submissions in reserve, and log it in notes/submissions.md).
-- Commit: `git add runs/<id>/{config.json,record.json,report.md,score.json,train_meta.json,review.md} runs/<id>/submission notes`
+- Commit: `git add runs/<id>/{config.json,record.json,writeup.md,score.json,train_meta.json,review.md} runs/<id>/submission notes`
   then `git commit -m "<id>: <one line>"`. Never push.

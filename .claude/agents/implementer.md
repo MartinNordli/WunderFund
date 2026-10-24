@@ -25,11 +25,11 @@ parent run(s), the idea, the strategy arm, your GPU, and the lessons to apply.
 - Your worktree: /cluster/home/martnal/WunderFund/wt/<run_id> (branch exp/<run_id>, created by the
   orchestrator from the parent's commit). Edit code only there (src/ and tests). The main checkout's
   src/ is read-only.
-- Your run dir: /cluster/home/martnal/WunderFund/runs/<run_id>/ (config.json, record.json, report.md, and
+- Your run dir: /cluster/home/martnal/WunderFund/runs/<run_id>/ (config.json, record.json, writeup.md, and
   generated preds/, submission/, ckpt/, logs/). Write only to your own run dir.
 - Pipeline: src/main.py (single entrypoint, stages fit|predict|export|oof|all|probe), src/train.py,
   src/data.py, src/models/, src/export.py, src/solution_template.py. Read the parent's config.json and
-  report.md first.
+  writeup.md (report.md for setup runs) first.
 
 ## How to run code
 Bash is sandboxed: no numpy, no GPU, no network. Run all Python through the frozen launcher. Always use
@@ -52,7 +52,8 @@ are writable. Use the Bash tool's run_in_background for runs longer than about 2
 - runs/<run_id>/record.json with your fields: id, parent_ids, operator (mutation/crossover), idea_id,
   strategy_arm, hypothesis, git_ref (the commit hash), config_hash (from train_meta.json), seed, env_image,
   model_family, core_techniques (short list), train_time_s.
-- runs/<run_id>/report.md: what changed and why, probe results, training curves (internal val only),
-  runtime (train and us/row), anything surprising.
+- runs/<run_id>/writeup.md (the protocol's "report.md"; the harness blocks subagents from writing files
+  named report*): what changed and why, probe results, training curves (internal val only), runtime
+  (train and us/row), anything surprising.
 - Final message: a short summary ending with the line `RUN_ID: <run_id>`. If the attempt failed, still
-  write record.json and report.md and end with `RUN_ID: <run_id>` and `STATUS: FAILED`.
+  write record.json and writeup.md and end with `RUN_ID: <run_id>` and `STATUS: FAILED`.

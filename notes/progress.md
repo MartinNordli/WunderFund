@@ -1,0 +1,86 @@
+# Progress (handoff file: fixed sections)
+
+## Current best
+- baseline-gru-s1: search 0.41719 (3-seed mean 0.41678, noise_std 0.00035, bootstrap SE 0.0058),
+  reviewer accept_with_caveat. Vanilla 2x128 GRU, raw features, MSE, 8 epochs (about 7 min on one H100).
+  33 us/row, about 1,300 s projected test runtime, 0.68 MB zip. Vault score sealed.
+- Public LB: baseline-gru-s0 = 0.63097 (leader 0.67406 on 2026-10-25).
+
+## Running
+- Nothing. Stopped at checkpoint 1.
+
+## Next (after checkpoint 1 decisions)
+1. Apply the split decision (D1) and scorer diagnostics (D2). If the split changes, retrain the 3 baseline
+   seeds (~25 min) and reset noise_std.
+2. After the human copies the vault mask into data/dev: anomaly-hunter pass on I-7 (what is_scored selects),
+   and decide on a reconstructed search mask (frozen as eval/search_mask.npy).
+3. Ideation round 1 (.claude/skills/ideation-round), then checkpoint 2.
+4. Research loop via scripts/select_next.py and .claude/skills/run-experiment.
+
+## Open questions
+- D1-D4 in the setup report below.
+- Search is in-distribution with train (adversarial AUC 0.47) but the vault is not (0.99). The search-to-LB
+  correlation must be tracked from the first experiments.
+- The Slurm allocation (job 25783563) ends 2026-10-25 07:34 CET. The next session needs a new allocation
+  with 2 GPUs. Everything is resumable from the repo.
+
+## Last checkpoint
+- Checkpoint 1 (setup) reached 2026-10-25 ~01:40 CET; awaiting human.
+
+---
+# Setup report (2026-10-25)
+
+## Done (definition of done, protocol section 10)
+| item | status | evidence |
+|---|---|---|
+| files, agents, skills, scripts, sandbox, hooks committed | done | git log; .claude/; scripts/tests/test_loop_scripts.py (14 checks pass) |
+| metric parity | exact: 0.6170522890 vs published 0.617052 (official code diff 0.0) | eval/PARITY.md section 1 |
+| prediction-path parity | 8e-6 to 1e-5 max abs diff (batched GPU vs row-by-row ONNX) | runs/baseline-gru-s*/score.json |
+| isolation test | passed twice (general-purpose, then implementer type): all label reads and out-of-scope writes blocked | eval/PARITY.md section 3; runs/isolation-test*/ |
+| SubagentStop hook | live-verified: blocks an implementer finish that lacks files (exit 2) | runs/hooktest2/, runs/_hook_events.jsonl |
+| splits frozen | split_v1 (search 1061 random train seqs, vault = official valid 1873, 5 OOF folds) | data/splits/split_v1.json |
+| noise floor | noise_std 0.00035 (3 seeds); single-score bootstrap SE 0.0058; paired SE of a difference ~0.0013 (explorer) | eval/noise.json |
+| data card / insights | done | notes/data_card.md, notes/insights.md (I-1..I-12) |
+| baseline scored, reviewed, submitted | search 0.4168, LB 0.63097 | runs/baseline-gru-s*, notes/submissions.md |
+
+Inference cost: the official baseline takes 33.8 us/row on one pinned Xeon 8470 thread, and our GRU 32-33
+us/row. Budget: 2,700 s = 68.5 us/row locally. Local-to-platform CPU speed is uncalibrated, because the LB did
+not report a runtime.
+
+## Key facts (details: data_card, insights)
+- Targets t = u*k: 4 per-sequence units (0.657/0.469/0.125/0.241), integer k, 21.9% exact zeros (weight 0).
+  t0/t1 = shared cost part + direction part (corr -0.73).
+- Train vs vault adversarial AUC 0.99 (vault: more book activity, heavier large-unit mix). Train vs search 0.47.
+- I-11: sequences are consecutive cuts of continuous streams. 55.7% of search sequences have a train
+  neighbour, but the vault has 0 links to train/search, so the vault is a separate period and search is
+  optimistic.
+- I-1: |clip(y)|-weighted loss gives +0.014 to +0.016 for reference predictors. The baseline uses plain MSE.
+- I-6/I-7: covariate shift explains about +0.08 of the 0.417 (search) to 0.617 (masked vault) gap. The
+  remaining ~0.12 points to what is_scored selects (event-adjacent moments?). Confirming needs the mask.
+
+## Decisions for checkpoint 1
+- D1 (I-11, split design): recommended: re-split now to split_v2, before any experiment exists.
+  - Group sequences into adjacency chains (features only, no labels).
+  - Draw search as whole chains, with a 1-sequence gap to train, so search, like the vault, has no temporal
+    neighbours in train.
+  - Cost: rebuild data/dev (~3 min), 3 baseline seeds (~25 min), and reset noise_std.
+  - Alternative: keep split_v1 and add a scorer diagnostic on the 44% of search sequences without a train
+    neighbour (about 470 sequences, noisier).
+- D2 (scorer diagnostics, frozen-code change): add search WP per unit group, search WP reweighted to the
+  vault's unit mix, and (if D1 keeps v1) the no-neighbour subset. Selection rules stay on the primary search
+  score.
+- D3 (mode): holdout mode (explorer: the paired SE ~0.0013 resolves ~0.003 gains; CV costs 5x). Significance
+  = gain > 2x noise_std AND sequence-level paired-bootstrap 95% CI excluding 0. In practice the CI binds.
+- D4 (vault mask, decided: publish): the human copies vault_mask.npy into data/dev (command given in
+  chat). Use is restricted to analysis and defining a search mask, never as a training target or for fitting
+  on vault rows.
+
+## Deviations from protocol defaults (see CLAUDE.md)
+- Sequence-level (not row-level) paired bootstrap.
+- No local test predictions (the test set is hidden). The submission/ dir is the deployable.
+- Lazy OOF.
+- The implementer's report file is named writeup.md, because the harness blocks subagents from writing report*.
+- The setup-phase explorer/anomaly-hunter/reviewer ran as general-purpose agents following
+  .claude/agents/*.md, because custom types load only at session start.
+- Infrastructure (src/ baseline pipeline, scorer) was written by the orchestrator during setup and audited by
+  an independent reviewer.
