@@ -1,0 +1,72 @@
+#!/bin/bash
+# Frozen scorer entrypoint: the single allowlisted scoring command (excluded from the sandbox).
+#
+# Usage: bin/score <run_id>                    score runs/<run_id>
+#        bin/score --set-noise <id1> <id2> ...  record noise_std from already-scored seed replicates
+#
+# Steps for a run:
+#  1. package runs/<id>/submission/ into runs/<id>/submission.zip (what gets checked is what ships)
+#  2. row-by-row check in the competition image, pinned to ONE cpu, no labels, no network:
+#     a scorer-chosen random sample of sequences -> parity vs stored preds, us/row, RSS, determinism
+#  3. score search (printed) and vault (sealed into SECURE_DIR) in a container that sees the labels
+#     but never executes candidate code.
+set -euo pipefail
+unset $(env | grep -oE '^(APPTAINER|SINGULARITY)[A-Z_]*' || true) 2>/dev/null || true
+
+REPO=/cluster/home/martnal/WunderFund
+SECURE=/cluster/home/martnal/WunderFund_secure
+SIF=$REPO/envs/infer.sif
+N_CHECK=${WF_N_CHECK:-4}
+die() { echo "score: $*" >&2; exit 2; }
+inside() { local r; r=$(realpath -e "$1") && [[ $r == "$2"/* ]]; }
+APT=(apptainer exec --containall --no-mount bind-paths --net --network none)
+
+if [ "${1:-}" = "--set-noise" ]; then
+  shift; [ $# -ge 2 ] || die "need at least two run ids"
+  for r in "$@"; do [[ $r =~ ^[a-z0-9][a-z0-9_.-]{0,63}$ ]] || die "bad run_id '$r'"; done
+  exec "${APT[@]}" --bind "$REPO:$REPO:ro" --bind "$REPO/eval:$REPO/eval" --pwd "$REPO" "$SIF" \
+    python eval/run_eval.py --repo "$REPO" --secure "$SECURE" --set-noise "$@"
+fi
+
+[ $# -eq 1 ] || die "usage: bin/score <run_id> | bin/score --set-noise <ids...>"
+RUN_ID=$1
+[[ $RUN_ID =~ ^[a-z0-9][a-z0-9_.-]{0,63}$ ]] || die "bad run_id '$RUN_ID'"
+RUN=$REPO/runs/$RUN_ID
+[ -d "$RUN" ] && inside "$RUN" "$REPO/runs" || die "runs/$RUN_ID missing or outside runs/"
+for f in submission/solution.py preds/search.npy preds/vault.npy; do
+  [ -f "$RUN/$f" ] && [ ! -L "$RUN/$f" ] || die "missing or symlinked $RUN_ID/$f"
+done
+inside "$RUN/submission" "$RUN" || die "submission/ resolves outside the run dir"
+mkdir -p "$RUN/logs"
+
+# 1. package
+rm -f "$RUN/submission.zip"
+( cd "$RUN/submission" && "${APT[@]}" --bind "$RUN:$RUN" --pwd "$RUN/submission" "$SIF" \
+    python -c "import zipfile,os
+with zipfile.ZipFile('../submission.zip','w',zipfile.ZIP_DEFLATED) as z:
+    for root,_,files in os.walk('.'):
+        for f in files:
+            if '__pycache__' not in root: z.write(os.path.join(root,f))" )
+
+# 2. row-by-row check on a random sample (alternating splits), pinned to one allowed cpu
+CPU=$(python3 -c "import os;print(sorted(os.sched_getaffinity(0))[-1])")
+SPLIT=$([ $((RANDOM % 2)) -eq 0 ] && echo search || echo vault)
+N=$("${APT[@]}" --bind "$REPO:$REPO:ro" "$SIF" python -c \
+    "import numpy as np;print(len(np.load('$REPO/data/dev/${SPLIT}_ids.npy')))")
+SEQS=$(shuf -i 0-$((N - 1)) -n "$N_CHECK" | sort -n | paste -sd,)
+CHK=$(mktemp -d /tmp/wf_score.XXXXXX); trap 'rm -rf "$CHK"' EXIT
+echo "score: row-by-row check on $SPLIT seqs [$SEQS], cpu $CPU" >&2
+"${APT[@]}" --bind "$REPO:$REPO:ro" --bind "$CHK:$CHK" --workdir "$CHK" --pwd "$REPO" "$SIF" \
+  taskset -c "$CPU" python eval/run_solution.py --submission "$RUN/submission" --split "$SPLIT" \
+  --data "$REPO/data/dev" --seqs "$SEQS" --determinism \
+  --out-preds "$CHK/check_rowbyrow_preds.npy" --out-json "$CHK/check_rowbyrow.json" >&2 \
+  || echo '{"split":"'"$SPLIT"'","rows":[],"us_per_row":1e9,"init_s":0,"peak_rss_mb":0,"errors":["solution crashed"]}' > "$CHK/check_rowbyrow.json"
+rm -f "$RUN"/logs/check_rowbyrow*
+cp "$CHK"/check_rowbyrow* "$RUN/logs/"
+
+rm -rf "$CHK"; trap - EXIT
+
+# 3. score (labels visible, candidate code never executed)
+exec "${APT[@]}" --bind "$REPO:$REPO:ro" --bind "$RUN:$RUN" \
+  --bind "$SECURE/labels:$SECURE/labels:ro" --bind "$SECURE/sealed:$SECURE/sealed" --pwd "$REPO" "$SIF" \
+  python eval/run_eval.py --repo "$REPO" --secure "$SECURE" --run-id "$RUN_ID" --check

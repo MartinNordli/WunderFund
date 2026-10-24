@@ -1,0 +1,53 @@
+#!/bin/bash
+# Frozen launcher. The ONLY way agents run Python with a GPU or a container.
+# Excluded from the Claude Code sandbox (bwrap has no GPU and no user namespaces), so
+# isolation comes from apptainer instead: the container sees the repo read-only, its own
+# run/worktree/cache dirs read-write, and nothing else on the host. SECURE_DIR is never
+# mounted, there is no network, and the environment is wiped.
+#
+# Usage: bin/launch <run_id> <gpu: 0|1|none> <image: train|infer> <cmd...>
+#   cwd inside the container = wt/<run_id> if it exists, else the repo root.
+#   Env inside: WF_REPO, WF_DATA (data/dev), WF_RUN_ID, WF_RUN_DIR, WF_CACHE, WF_WORKTREE.
+set -euo pipefail
+unset $(env | grep -oE '^(APPTAINER|SINGULARITY)[A-Z_]*' || true) 2>/dev/null || true
+
+REPO=/cluster/home/martnal/WunderFund
+die() { echo "launch: $*" >&2; exit 2; }
+
+[ $# -ge 4 ] || die "usage: bin/launch <run_id> <gpu:0|1|none> <image:train|infer> <cmd...>"
+RUN_ID=$1; GPU=$2; IMAGE=$3; shift 3
+[[ $RUN_ID =~ ^[a-z0-9][a-z0-9_.-]{0,63}$ ]] || die "bad run_id '$RUN_ID'"
+[[ $GPU =~ ^(0|1|none)$ ]] || die "gpu must be 0, 1 or none"
+[[ $IMAGE =~ ^(train|infer)$ ]] || die "image must be train or infer"
+SIF=$REPO/envs/$IMAGE.sif
+[ -f "$SIF" ] || die "missing $SIF"
+
+RUN_DIR=$REPO/runs/$RUN_ID
+WT=$REPO/wt/$RUN_ID
+CACHE=$REPO/cache
+mkdir -p "$RUN_DIR" "$CACHE"
+# Refuse symlink tricks: every writable bind must resolve inside the repo.
+inside() { local r; r=$(realpath -e "$1") && [[ $r == "$2"/* ]]; }
+inside "$RUN_DIR" "$REPO/runs" || die "runs/$RUN_ID resolves outside runs/"
+inside "$CACHE" "$REPO" || die "cache resolves outside repo"
+for p in "$REPO/data" "$REPO/data/dev"; do [ ! -L "$p" ] || die "$p must not be a symlink"; done
+
+BINDS=(--bind "$REPO:$REPO:ro" --bind "$RUN_DIR:$RUN_DIR" --bind "$CACHE:$CACHE")
+CWD=$REPO
+if [ -d "$WT" ]; then
+  inside "$WT" "$REPO/wt" || die "wt/$RUN_ID resolves outside wt/"
+  BINDS+=(--bind "$WT:$WT"); CWD=$WT
+fi
+
+NV=(); CVD=""
+if [ "$GPU" != none ]; then NV=(--nv); CVD=$GPU; fi
+
+WORKDIR=/tmp/wf_launch/$RUN_ID.$$
+mkdir -p "$WORKDIR" "$RUN_DIR/logs"
+trap 'rm -rf "$WORKDIR"' EXIT
+printf '%s gpu=%s image=%s cwd=%s cmd=%q\n' "$(date -Is)" "$GPU" "$IMAGE" "$CWD" "$*" >> "$RUN_DIR/logs/launch.log"
+
+exec apptainer exec --containall --no-mount bind-paths --net --network none \
+  --workdir "$WORKDIR" "${NV[@]}" "${BINDS[@]}" --pwd "$CWD" \
+  --env "CUDA_VISIBLE_DEVICES=$CVD,WF_REPO=$REPO,WF_DATA=$REPO/data/dev,WF_RUN_ID=$RUN_ID,WF_RUN_DIR=$RUN_DIR,WF_CACHE=$CACHE,WF_WORKTREE=$([ -d "$WT" ] && echo "$WT"),PYTHONDONTWRITEBYTECODE=1,HF_HOME=$CACHE/hf,HF_HUB_OFFLINE=1,MPLCONFIGDIR=/tmp" \
+  "$SIF" "$@"

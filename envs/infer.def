@@ -1,0 +1,22 @@
+# Mirrors the organizers' scoring Dockerfile (docs/submission_guide.md) as far as it is published.
+Bootstrap: docker
+From: python:3.11-slim-bookworm
+
+%files
+    envs/requirements.txt /opt/requirements.txt
+
+%post
+    set -e
+    # fakeroot: apt's _apt sandbox user cannot write /tmp, so run apt as (fake) root
+    echo 'APT::Sandbox::User "root";' > /etc/apt/apt.conf.d/99fakeroot
+    apt-get update && apt-get full-upgrade -y
+    apt-get install -y curl libgomp1 p7zip-full build-essential && apt-get clean && rm -rf /var/lib/apt/lists/*
+    pip install --upgrade pip \
+     && python -m pip install --prefer-binary --extra-index-url https://download.pytorch.org/whl/cpu -r /opt/requirements.txt \
+     && python -m pip install orbax-checkpoint \
+     && python -m pip check && pip cache purge
+    python -m pip freeze > /opt/pip_freeze.txt
+
+%environment
+    export HF_HUB_DISABLE_TELEMETRY=1 TRANSFORMERS_OFFLINE=1 HF_DATASETS_OFFLINE=1 HF_HUB_OFFLINE=1
+    export WANDB_DISABLED=1 MLFLOW_ENABLE_SYSTEM_METRICS_LOGGING=false

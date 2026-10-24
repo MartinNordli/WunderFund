@@ -1,0 +1,15 @@
+# large / generated artifacts (never commit)
+data/dev/
+cache/
+wt/
+envs/*.sif
+runs/*/preds/
+runs/*/artifacts/
+runs/*/ckpt/
+runs/*/logs/
+runs/*/submission.zip
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+runs/*/logs/check_rowbyrow_preds.npy
+runs/*/score.json.bak
