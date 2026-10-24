@@ -1,0 +1,65 @@
+{
+  "sandbox": {
+    "enabled": true,
+    "allowUnsandboxedCommands": false,
+    "autoAllowBashIfSandboxed": true,
+    "excludedCommands": [
+      "/cluster/home/martnal/WunderFund/bin/launch *",
+      "/cluster/home/martnal/WunderFund/bin/score *"
+    ],
+    "filesystem": {
+      "denyRead": [
+        "/cluster/home/martnal/WunderFund_secure"
+      ],
+      "denyWrite": [
+        "/cluster/home/martnal/WunderFund_secure",
+        "/cluster/home/martnal/WunderFund/eval",
+        "/cluster/home/martnal/WunderFund/data",
+        "/cluster/home/martnal/WunderFund/scripts",
+        "/cluster/home/martnal/WunderFund/bin",
+        "/cluster/home/martnal/WunderFund/envs",
+        "/cluster/home/martnal/WunderFund/starter",
+        "/cluster/home/martnal/WunderFund/notes",
+        "/cluster/home/martnal/WunderFund/docs",
+        "/cluster/home/martnal/WunderFund/src",
+        "/cluster/home/martnal/WunderFund/.claude",
+        "/cluster/home/martnal/WunderFund/CLAUDE.md",
+        "/cluster/home/martnal/WunderFund/competition.md"
+      ]
+    }
+  },
+  "permissions": {
+    "allow": [
+      "Bash(/cluster/home/martnal/WunderFund/bin/launch *)",
+      "Bash(/cluster/home/martnal/WunderFund/bin/score *)",
+      "Bash(python3 scripts/select_next.py*)",
+      "Bash(python3 scripts/build_journal.py*)"
+    ],
+    "deny": [
+      "Read(//cluster/home/martnal/WunderFund_secure/**)",
+      "Edit(//cluster/home/martnal/WunderFund_secure/**)",
+      "Bash(git push *)",
+      "Bash(git push)",
+      "Bash(git reset --hard *)",
+      "Bash(git clean *)",
+      "Bash(*bin/unseal*)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Read|Edit|Write|MultiEdit|NotebookEdit|Grep|Glob",
+        "hooks": [
+          {"type": "command", "command": "python3 /cluster/home/martnal/WunderFund/.claude/hooks/guard.py"}
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {"type": "command", "command": "python3 /cluster/home/martnal/WunderFund/.claude/hooks/subagent_stop.py"}
+        ]
+      }
+    ]
+  }
+}

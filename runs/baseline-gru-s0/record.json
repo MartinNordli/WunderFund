@@ -1,0 +1,40 @@
+{
+ "id": "baseline-gru-s0",
+ "parent_ids": [],
+ "operator": "seed",
+ "idea_id": null,
+ "strategy_arm": "baseline",
+ "hypothesis": "Reproduce the organizers' vanilla 2x128 GRU on raw features; seed replicate for noise_std.",
+ "git_ref": "da17cfc351bcc6c822f9680ed9a7841f8f5a5c6c",
+ "config_hash": "a3e399fb29c1",
+ "seed": 0,
+ "env_image": "envs/train.sif (torch 2.7.1+cu128); inference envs/infer.sif",
+ "model_family": "rnn_gru",
+ "core_techniques": [
+  "stacked_gru",
+  "raw_features",
+  "mse_loss",
+  "full_sequence_bptt"
+ ],
+ "search_score": 0.4165837534607161,
+ "search_t0": 0.4189922768111937,
+ "search_t1": 0.4141752301102385,
+ "search_se": 0.005849894082623888,
+ "gain_norm": null,
+ "ci_vs_parent": {},
+ "significant": false,
+ "noise_std": null,
+ "runtime_s": 1294.8087071313057,
+ "us_per_row": 32.86167082551401,
+ "peak_mem": 127.48046875,
+ "artifact_mb": 0.6804094314575195,
+ "constraints_ok": true,
+ "constraint_failures": [],
+ "parity_max_abs_diff": 9.655952453613281e-06,
+ "preds_sha256": {
+  "search": "80e4f88f2cd0d96aaa44eb3f697a8a71a05939a932a468d4937cfc443885ba1a",
+  "vault": "8ca6d458445b9b707377d043159474e745fa867c232ddb7886cfc0ead210bfb6"
+ },
+ "scored_at": "2026-10-24T22:07:50",
+ "search_mask": "all_required_rows"
+}

@@ -1,0 +1,19 @@
+{
+ "id": "baseline-gru-s2",
+ "parent_ids": [],
+ "operator": "seed",
+ "idea_id": null,
+ "strategy_arm": "baseline",
+ "hypothesis": "Reproduce the organizers' vanilla 2x128 GRU on raw features; seed replicate for noise_std.",
+ "git_ref": "da17cfc351bcc6c822f9680ed9a7841f8f5a5c6c",
+ "config_hash": "f3403d3c8c56",
+ "seed": 2,
+ "env_image": "envs/train.sif (torch 2.7.1+cu128); inference envs/infer.sif",
+ "model_family": "rnn_gru",
+ "core_techniques": [
+  "stacked_gru",
+  "raw_features",
+  "mse_loss",
+  "full_sequence_bptt"
+ ]
+}

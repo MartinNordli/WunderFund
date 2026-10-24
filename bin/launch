@@ -46,6 +46,8 @@ WORKDIR=/tmp/wf_launch/$RUN_ID.$$
 mkdir -p "$WORKDIR" "$RUN_DIR/logs"
 trap 'rm -rf "$WORKDIR"' EXIT
 printf '%s gpu=%s image=%s cwd=%s cmd=%q\n' "$(date -Is)" "$GPU" "$IMAGE" "$CWD" "$*" >> "$RUN_DIR/logs/launch.log"
+# Output is always teed into the run's log (a shell redirect would keep the call sandboxed).
+exec > >(tee -a "$RUN_DIR/logs/stdout.log") 2>&1
 
 exec apptainer exec --containall --no-mount bind-paths --net --network none \
   --workdir "$WORKDIR" "${NV[@]}" "${BINDS[@]}" --pwd "$CWD" \

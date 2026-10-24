@@ -13,3 +13,4 @@ __pycache__/
 .ipynb_checkpoints/
 runs/*/logs/check_rowbyrow_preds.npy
 runs/*/score.json.bak
+runs/*/logs_stdout.txt

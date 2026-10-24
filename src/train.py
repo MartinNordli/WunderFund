@@ -49,11 +49,15 @@ def predict(model, X, idx=None, batch_size=64, device="cuda"):
     idx = np.arange(len(X)) if idx is None else np.sort(np.asarray(idx))
     out = np.zeros((len(idx), X.shape[1], 2), dtype=np.float32)
     loader = BatchLoader(X, None, idx, batch_size, shuffle=False)
+    # Full fp32 for parity with the row-by-row ONNX CPU path (TF32 alone causes ~1e-3 drift).
+    tf32 = torch.backends.cuda.matmul.allow_tf32, torch.backends.cudnn.allow_tf32
+    torch.backends.cuda.matmul.allow_tf32 = torch.backends.cudnn.allow_tf32 = False
     pos = 0
     for xb, _, _ in loader:
         p, _ = model(torch.from_numpy(xb).to(device))
         out[pos:pos + len(xb)] = p.float().cpu().numpy()
         pos += len(xb)
+    torch.backends.cuda.matmul.allow_tf32, torch.backends.cudnn.allow_tf32 = tf32
     out[:, :WARMUP] = 0.0
     return out
 
