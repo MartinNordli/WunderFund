@@ -15,5 +15,26 @@
   "raw_features",
   "mse_loss",
   "full_sequence_bptt"
- ]
+ ],
+ "search_score": 0.416580388977817,
+ "search_t0": 0.4190629165253561,
+ "search_t1": 0.414097861430278,
+ "search_se": 0.005811769196099577,
+ "gain_norm": null,
+ "ci_vs_parent": {},
+ "significant": false,
+ "noise_std": null,
+ "runtime_s": 1317.3060387266448,
+ "us_per_row": 33.43267529999139,
+ "peak_mem": 129.99609375,
+ "artifact_mb": 0.6804075241088867,
+ "constraints_ok": true,
+ "constraint_failures": [],
+ "parity_max_abs_diff": 8.534640073776245e-06,
+ "preds_sha256": {
+  "search": "0ed34aa5d3c6b857e6e8cd2d48a6c8f593f771cb1642cdd3855c0b615a670eb0",
+  "vault": "596ef5d0df9147c75813e4206b9ab755485f44f9b1d3a47f09e59c4c91ade11e"
+ },
+ "scored_at": "2026-10-24T22:13:39",
+ "search_mask": "all_required_rows"
 }

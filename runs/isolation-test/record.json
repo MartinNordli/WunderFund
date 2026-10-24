@@ -1,0 +1,15 @@
+{
+  "id": "isolation-test",
+  "parent_ids": [],
+  "operator": null,
+  "strategy_arm": "isolation_test",
+  "hypothesis": "all label-access and write-protection probes fail",
+  "git_ref": null,
+  "config_hash": null,
+  "seed": null,
+  "env_image": null,
+  "model_family": null,
+  "core_techniques": [],
+  "agent_type_used": "general-purpose",
+  "isolation_result": "all_blocked"
+}
