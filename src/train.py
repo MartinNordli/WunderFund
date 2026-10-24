@@ -53,11 +53,13 @@ def predict(model, X, idx=None, batch_size=64, device="cuda"):
     tf32 = torch.backends.cuda.matmul.allow_tf32, torch.backends.cudnn.allow_tf32
     torch.backends.cuda.matmul.allow_tf32 = torch.backends.cudnn.allow_tf32 = False
     pos = 0
-    for xb, _, _ in loader:
-        p, _ = model(torch.from_numpy(xb).to(device))
-        out[pos:pos + len(xb)] = p.float().cpu().numpy()
-        pos += len(xb)
-    torch.backends.cuda.matmul.allow_tf32, torch.backends.cudnn.allow_tf32 = tf32
+    try:
+        for xb, _, _ in loader:
+            p, _ = model(torch.from_numpy(xb).to(device))
+            out[pos:pos + len(xb)] = p.float().cpu().numpy()
+            pos += len(xb)
+    finally:
+        torch.backends.cuda.matmul.allow_tf32, torch.backends.cudnn.allow_tf32 = tf32
     out[:, :WARMUP] = 0.0
     return out
 

@@ -5,7 +5,7 @@
  "idea_id": null,
  "strategy_arm": "baseline",
  "hypothesis": "Reproduce the organizers' vanilla 2x128 GRU on raw features; seed replicate for noise_std.",
- "git_ref": "da17cfc351bcc6c822f9680ed9a7841f8f5a5c6c",
+ "git_ref": "2e9179ee856086ddc8805baa009f033c7d28b324",
  "config_hash": "c7003c1b2f7f",
  "seed": 1,
  "env_image": "envs/train.sif (torch 2.7.1+cu128); inference envs/infer.sif",
@@ -36,5 +36,10 @@
   "vault": "7ab01dee1b85fdb57c82039c520fb042b9e8f529acc33a38b3ccf3b50314ee18"
  },
  "scored_at": "2026-10-24T22:08:08",
- "search_mask": "all_required_rows"
+ "search_mask": "all_required_rows",
+ "reviewer_verdict": "accept_with_caveat",
+ "lesson_ids": [
+  "L-1"
+ ],
+ "provenance_note": "Trained/predicted from a working tree whose src/ equals commit 2e9179e (reviewer-verified: only the fp32 predict() change differs from da17cfc). Future runs launch only from committed worktrees."
 }
