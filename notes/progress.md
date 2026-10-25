@@ -37,7 +37,11 @@
    Original framing: D5 freeze it as a SECONDARY scorer diagnostic (note: eval/run_eval.search_mask() would
    make eval/search_mask.npy the PRIMARY mask, so this needs a small scorer change, not just copying the
    file); D6 training-row weighting by g (close to D4's ban); D7 scorer-side label-dependence check on vault.
-3. Ideation round 1 (.claude/skills/ideation-round), then checkpoint 2.
+3. Ideation round 1 DONE 2026-10-25: 20 ideas in notes/ideas_incoming.jsonl (gm/hft/sig/deny), novelty
+   filter run (no pair > 0.85, no judge). Semantic clusters the embedding missed: distributional lattice
+   head + f* decode = gm-2/hft-3/sig-1/deny-4 head; event-clock GRU = hft-5/sig-2. AT CHECKPOINT 2: awaiting
+   human choice of portfolio + explore share; then write notes/ideas.jsonl with final statuses.
+   Ask-human items: gm-3 (vault halves for training/selection), gm-4 + sig-5 (D6 scope), gm-5 vault part.
 4. Research loop via scripts/select_next.py and .claude/skills/run-experiment.
 
 ## Open questions
