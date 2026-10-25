@@ -13,7 +13,9 @@ over the last 100/1000 steps]. Set A (500 fold-0 sequences, all required rows) i
 - `lgb_mse` / `lgb_w`: LightGBM on clip(t), unweighted / weighted by |clip(t)|.
 - Unless stated, "WP" is the global score S on set A for `lgb_w` (0.366, sequence-bootstrap SE 0.009).
 
-Ask-human items: I-11 (search split leaks through temporal adjacency) and I-7 (is_scored needs the vault mask).
+Ask-human items: I-11 (search split leaks through temporal adjacency), I-17 (adopting an emulated search mask; using the
+mask emulator g in training). I-7 is answered by I-13 to I-16 (second pass, 2026-10-25, scripts 20-28, which read
+data/dev/vault_mask.npy under decision D4: analysis and search-mask definition only).
 
 ---
 
@@ -78,12 +80,17 @@ Ask-human items: I-11 (search split leaks through temporal adjacency) and I-7 (i
   - Vault rows (16_vault_shift.py): 19.8% fall in train's top activity decile and 4.9% in the bottom decile. The i0 price changes on 29.4% of vault steps against 21.9% of train steps (15_event_shares.py).
   - Reweighting set A to vault's joint (unit group × activity decile) distribution: lgb_w 0.366 -> 0.435, ridge_w 0.342 -> 0.410, lgb_mse 0.352 -> 0.420.
   - Scaled to the GRU (0.4166 × ratio), the implied vault all-rows GRU score is about 0.495. The remaining gap to the masked 0.617 (about +0.12) is attributable to the mask or to concept shift.
+  - Update (I-15): the mask itself accounts for most of the gap. The mask prefers some of the same rows the shift
+    adds (unit groups, activity), so the covariate-shift effect and the mask effect are not additive.
 - confidence: medium. Reweighting assumes the same conditional relation in vault.
 - possible use: covariate shift alone predicts a large vault/search gap, so search gains will not translate 1:1. A search score reweighted to vault's (unit, activity) mix is a cheap closer proxy (the per-row weights come from features only).
 - rule status: allowed. It uses vault features only, no labels and no mask.
 - transfer risk: the test regime is unknown. The vault is a separate period (I-11).
 
-### I-7: [ask human] What is_scored could select. Train-row subsets with a 1.2-1.5x WP lift exist, but no feature event matches the 9.47% share
+### I-7: [superseded by I-13 to I-16] What is_scored could select. Train-row subsets with a 1.2-1.5x WP lift exist, but no feature event matches the 9.47% share
+- status update (second pass): the mask was published to data/dev under D4 and has been characterised directly. The
+  hypotheses below are kept for reference only. Single events lift P(scored) by at most 1.7x (I-14). The mask is a
+  soft, multi-feature selection that explains most of the gap (I-15).
 - evidence: 11_metric.py and 17_epoch.py (WP of lgb_w on train subsets; all-rows 0.366, a random 9.5% subset 0.364).
   - Causal (feature-based) subsets:
     - i0 price changed this step: 0.444 (20.6% of rows)
@@ -173,3 +180,102 @@ Ask-human items: I-11 (search split leaks through temporal adjacency) and I-7 (i
 - possible use: no step-based features are needed. Sentinels are informative flags rather than magnitudes, as the explorer noted. Unit-group information is available from the first required row.
 - rule status: allowed (seq_ix is not used and must not be)
 - transfer risk: low.
+
+---
+Second pass (2026-10-25): what is_scored selects. Scripts 20-28 read `data/dev/vault_mask.npy` (D4: analysis and search-mask
+definition only) and vault/search features. Only train labels were used. Vault and search labels were not touched.
+"GRU" is runs/baseline-gru-v2-s0. Its "held-out train" rows are the 256 train sequences it never trained on (its
+internal validation set, `src.main.split_indices`). They were re-predicted out-of-sample into `runs/anomaly/gru_val_preds.npy`.
+
+### I-13: The official mask is not a step grid, not a warm-up artefact and not a function of the targets. It is a bursty, per-sequence-variable selection inside i0 price epochs
+- evidence:
+  - 20_mask_quick.py:
+    - 3,528,273 scored rows. None fall in steps < 99, and step 99 already has share 0.10, so there is no warm-up gap.
+    - Share per 1000-step block is 0.087-0.098, and step mod 2/5/10/100/1000 is uniform (0.100 per residue mod 10).
+    - Per-sequence share ranges from 0.48% to 60% (5/50/95%: 1.7/7.8/23%). Every sequence has scored rows.
+    - Scored runs are short and clustered: run length median 2, 95% 13, max 1632. Gap median 5, 95% 163, max 7880.
+  - 21_mask_events.py: 65% of required rows lie in i0 price epochs with no scored row, 3.3% in fully scored epochs, and 31% in partly scored epochs. Targets are constant on epochs (I-9), so the mask is not a function of (t0, t1) alone.
+  - 23_mask_epoch.py: lag-1 correlation of the mask is 0.78 for pairs inside one epoch against 0.56 for pairs that straddle a price change. That is still well above 0 at lag 30 (0.37 vs 0.17).
+  - 24_mask_fingerprint.py: label rules on held-out train fail to reproduce the vault fingerprint. The rules tried are top 9.47% of |d|, |c|, max|t|, |t0|+|t1| and |t0|, global or per sequence. Each gives lag-1 same-epoch correlation 1.00 (vault 0.78) and an SMD of the GRU's |dir| prediction of 0.08-0.23 (vault +1.14). The |c| rules give a cost-prediction SMD of -1.5 against +0.27 for the vault.
+- confidence: high
+- possible use: the test mask, if drawn the same way, selects "moments" with no dependence on step index. No step or position trick exists, and the mask cannot be reproduced from labels.
+- rule status: allowed
+- transfer risk: the test mask may use a different draw, but the FAQ describes the valid mask as "one useful validation setup based on a selected subset of moments", which suggests the same procedure.
+
+### I-14: No deterministic rule exists. P(scored) is a smooth function of a slow regime state (a3, a2), of i1 activity versus i0 quietness, and of the predicted direction magnitude
+- evidence:
+  - 21_mask_events.py: the best single events lift P(scored) to only 0.164 against a base of 0.0947. They are an i1 price change 1 step ago, an a5 sentinel, and an i0 trade-volume change at s or s+1 (0.157). On an i0 price-change row itself P(scored) is 0.0756, below the base.
+  - P(scored) falls with steps since the last i1 change: 0.162 at 0, 0.095 at 20, 0.059 at 100, 0.017 at ≥ 300.
+  - 25_mask_profiles.py, within-sequence deciles from bottom to top:
+    - GRU |p0-p1|/2: 1.3% to 40.4%
+    - a3: 2.8% to 21.6%
+    - a2: 5.6% to 17.9%
+    - i1 price changes in the last 20 steps: 5.9% to 17.5%
+    - i0 price changes in the last 100 steps: 13.6% to 3.1% (falling)
+  - Global a3 deciles go from 0.7% to 23.9%.
+  - Across sequences, the share rises with i0 activity (Spearman +0.53) and falls with the i0 = i1 price share (-0.46).
+  - By predicted unit group, the mean share is 12.5% (0.125), 7.8% (0.241), 3.3% (0.469) and 12.4% (0.657). Scored rows are therefore 28/15/8/49% by group, against 21/19/23/37% of vault rows.
+  - 22_mask_classifier.py: within-sequence SMD of scored rows is a3 +0.62, a2 +0.43, i0_dp0 +0.37, a5 -0.36, a4 -0.33 and i0_p4 -0.29. LightGBM is_scored classifiers, grouped by sequence and fit on 300 vault sequences, scored on 200 others:
+    - per-sequence rates only: AUC 0.646
+    - causal row features: AUC 0.898, AP 0.537
+    - adding future diffs and until-next counts: AUC 0.903, so the future adds almost nothing
+  - 26_mask_emulate.py: a vault-fitted emulator g, fit on 600 sequences and evaluated on 300 held-out sequences:
+    - g_A (raw features): AUC 0.8975, AP 0.554. At a top-share threshold, precision 0.557 and recall 0.488. As a Bernoulli(g) draw, expected precision 0.357 and recall 0.343. Calibration sum(g)/sum(mask) is 0.96, and the per-sequence share correlation is 0.91.
+    - g_B (raw features + GRU prediction features): AUC 0.931, AP 0.660, precision 0.637 and recall 0.565 at the threshold.
+- confidence: high (drivers), medium (the meaning of a3/a2 is unknown; it may be a volatility or regime EMA)
+- possible use: the selection behaves as if moments were chosen by a hidden "signal-strength" or volatility variable that our features and a sequence model partly recover. g_B beats g_A because the GRU's history aggregation recovers more of it. No exact rule is available. A search mask has to be an emulation (I-17).
+- rule status: allowed (analysis)
+- transfer risk: medium. The emulator is fit on the vault period. If the hidden test mask uses the same procedure on another period, the conditional P(scored | features) should transfer better than the raw shares do.
+
+### I-15: The mask explains most of the gap between the all-rows search score (0.41) and the masked vault score (0.617). Emulated-mask rows lift the GRU's held-out train WP from 0.407 to 0.54-0.62
+- evidence: 26_mask_emulate.py, GRU on its 256 held-out train sequences with train labels:
+  - all required rows: 0.4068; reweighted to the vault's unit mix: 0.4563; random 9.47% subset: 0.4053
+  - soft mask g_A (metric weight × g): 0.5352, gain +0.129 (sequence-bootstrap SE 0.009). Bernoulli(g_A) draws: 0.5362 ± 0.0007.
+  - g_A plus the scored-row unit mix of the vault: 0.5837
+  - soft g_B: 0.6215, gain +0.215 (SE 0.009). With the scored-row unit mix: 0.6502.
+  - Deterministic top rows (vault threshold): 0.612 (A) and 0.687 (B). These over-select relative to the official mask.
+  - Per unit group, soft A vs all rows: 0.668 vs 0.575 (0.125), 0.549 vs 0.504 (0.241), 0.522 vs 0.378 (0.469), 0.375 vs 0.260 (0.657).
+  - The official masked vault score of the GRU is 0.617. The emulations bracket it (0.58-0.65), so the remaining unexplained part is within about ±0.04.
+- confidence: medium-high. The emulator transfers from vault to train features, and any label dependence of the mask beyond features cannot be checked without vault labels.
+- possible use:
+  - (a) The all-rows search score understates the absolute level by about 0.13-0.21. The masked metric is a different, higher signal-to-noise target. This explains the I-6 residual.
+  - (b) Only the scorer can check label dependence: compare the GRU's vault WP on the official mask with its vault WP on a Bernoulli(g) mask from vault features. If they match, the mask is feature-driven.
+- rule status: allowed (analysis). Check (b) touches vault labels through bin/score and needs an orchestrator decision.
+- transfer risk: the private test mask is hidden. If it is drawn differently, for example uniformly, all-rows search is the right proxy. The FAQ explicitly warns against overfitting the visible valid mask.
+
+### I-16: The emulated mask preserves the ranking of very different predictors but shrinks the "level" and "|y|-weighting" gains measured on all rows
+- evidence: 28_mask_ranking.py, same 256 held-out train sequences. Values are paired Δ WP (sequence-bootstrap SE), given as all rows / soft g_A / soft g_B.
+  - GRU - ridge_w: +0.078 (0.006) / +0.078 (0.005) / +0.088 (0.006)
+  - blend(GRU, ridge_w) - GRU: -0.012 (0.003) / -0.011 (0.002) / -0.012 (0.002)
+  - ridge_w - ridge_u (I-1 weighting gain): +0.0125 (0.0026) / +0.0098 (0.0023) / +0.0022 (0.0024)
+  - GRU per-sequence demeaned - GRU (value of the per-sequence level): -0.048 (0.004) / -0.044 (0.003) / -0.031 (0.002)
+  - GRU × 1.5 - GRU: +0.0004 / +0.0010 / +0.0010 (SE 0.0001)
+  - Absolute WP for ridge_u / ridge_w / GRU: all rows 0.316 / 0.328 / 0.407; g_A 0.448 / 0.458 / 0.535; g_B 0.532 / 0.534 / 0.622
+- confidence: medium (two emulations, one fixed set of 256 sequences)
+- possible use:
+  - Large architecture-level differences rank the same with or without the mask.
+  - Gains that come from sequence level (I-3, I-4) or from |y| weighting (I-1) are worth less on mask-like rows. With g_B the weighting gain falls to 1 SE. Report both the all-rows and the masked search score, and treat a candidate whose gain vanishes under the mask with care.
+  - Mild prediction up-scaling is not harmful on masked rows (×1.5 +0.001), unlike the all-rows finding in I-2. It is still too small to matter.
+- rule status: allowed
+- transfer risk: same as I-15.
+
+### I-17: [ask human] Candidate search mask built (emulated, 8.3% of required rows). Adopting it, and any training use of g, needs a decision
+- evidence: 27_search_mask_candidate.py ->
+  - runs/anomaly/search_mask_candidate.npy, bool [1070, 20000]. It is one Bernoulli(g_A) draw (seed 2701) and False on steps < 99.
+  - 1,773,715 scored rows, share 8.33%. The vault share is 9.47%; search is train-like and less active.
+  - Per-sequence share 5/50/95%: 2.0/6.4/21.5% (vault 1.7/7.8/23.5%). Flat by step (0.079-0.085 per 2000 steps).
+  - Runs are shorter than the official ones (median 1 vs 2), because the draw is row-independent given features.
+  - The soft weights g_A are in search_mask_candidate_p.npy (float16).
+  - Variant B uses the baseline GRU's search predictions as extra inputs: search_mask_candidate_B*.npy, share 8.35%.
+- confidence: medium (as an emulation: AUC 0.90 / 0.93 on held-out vault sequences)
+- possible use:
+  - (a) Score search on both all required rows (primary, unchanged) and this mask (secondary diagnostic). The masked score tracks the vault/LB level and reveals level- or weighting-driven gains that do not survive the mask (I-16).
+  - (b) Prefer variant A for a frozen mask. It depends only on raw features. B ties the mask to one model's confidence, which would favour candidates that agree with the baseline about where the signal is.
+  - (c) Re-weighting training rows by g, or training on mask-like rows, would align the objective with the masked metric.
+- rule status:
+  - (a) and (b): ask human / orchestrator. D4 allows defining a search mask, but eval/search_mask.npy is frozen.
+  - (c): ask human. g is fitted on the vault mask, and D4 forbids the mask as a training target. Using a mask-derived weight is not the same thing, but it is close, and the FAQ warns that the test mask is hidden ("aim for reliable predictions at all required moments").
+- transfer risk:
+  - Search sequences are train-period, so the conditional P(scored | x) learned on the vault period is applied out of period.
+  - The Bernoulli draw adds about 0.001 of draw noise to absolute scores (I-15 sd over 5 draws: 0.0007), and none to paired comparisons on the frozen draw.
+  - If the test mask is not vault-like, the masked search score would mislead. Keep all-rows search as the primary criterion.

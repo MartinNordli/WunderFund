@@ -1,0 +1,88 @@
+{
+ "fit_seqs": 600,
+ "eval_seqs": 300,
+ "A": {
+  "auc": 0.8975,
+  "ap": 0.5537,
+  "sum_p_over_sum_m": 0.9587,
+  "thr_fit_share": 0.3032601384451456,
+  "det_precision": 0.5573,
+  "det_recall": 0.4877,
+  "det_share": 0.0852,
+  "bernoulli_expected_precision": 0.3574,
+  "bernoulli_expected_recall": 0.3427,
+  "seq_share_corr": 0.9112
+ },
+ "B": {
+  "auc": 0.9311,
+  "ap": 0.6597,
+  "sum_p_over_sum_m": 0.9552,
+  "thr_fit_share": 0.36135867656945553,
+  "det_precision": 0.6367,
+  "det_recall": 0.5646,
+  "det_share": 0.0863,
+  "bernoulli_expected_precision": 0.4645,
+  "bernoulli_expected_recall": 0.4437,
+  "seq_share_corr": 0.9054
+ },
+ "gru_val_score": {
+  "n_seq": 256,
+  "group_counts": [
+   25,
+   32,
+   82,
+   117
+  ],
+  "all_rows": 0.4068,
+  "all_rows_vault_unit_mix": 0.4563,
+  "random_9.47%": 0.4053,
+  "A_mean_g": 0.0853,
+  "A_soft": 0.5352,
+  "A_soft_scored_unit_mix": 0.5837,
+  "A_bernoulli_mean5": 0.5362,
+  "A_bernoulli_sd5": 0.0007,
+  "A_det_vault_thr_share": 0.069,
+  "A_det_vault_thr": 0.6117,
+  "A_det_top9.47%": 0.595,
+  "A_soft_by_group": {
+   "0.12543": 0.6681,
+   "0.24133": 0.5491,
+   "0.46854": 0.5218,
+   "0.65687": 0.3754
+  },
+  "A_all_by_group": {
+   "0.12543": 0.5745,
+   "0.24133": 0.5037,
+   "0.46854": 0.3775,
+   "0.65687": 0.2602
+  },
+  "A_soft_gain_seq_bootstrap": [
+   0.1286,
+   0.0094
+  ],
+  "B_mean_g": 0.0847,
+  "B_soft": 0.6215,
+  "B_soft_scored_unit_mix": 0.6502,
+  "B_bernoulli_mean5": 0.622,
+  "B_bernoulli_sd5": 0.0008,
+  "B_det_vault_thr_share": 0.0725,
+  "B_det_vault_thr": 0.6865,
+  "B_det_top9.47%": 0.6672,
+  "B_soft_by_group": {
+   "0.12543": 0.7116,
+   "0.24133": 0.633,
+   "0.46854": 0.6748,
+   "0.65687": 0.4788
+  },
+  "B_all_by_group": {
+   "0.12543": 0.5745,
+   "0.24133": 0.5037,
+   "0.46854": 0.3775,
+   "0.65687": 0.2602
+  },
+  "B_soft_gain_seq_bootstrap": [
+   0.215,
+   0.0091
+  ]
+ }
+}
