@@ -1,0 +1,25 @@
+{
+ "id": "baseline-gru-v2-s0",
+ "search_score": 0.41048251092688004,
+ "search_t0": 0.4046272662401165,
+ "search_t1": 0.4163377556136435,
+ "search_rows": 21294070,
+ "search_se": 0.006034325797126367,
+ "search_mask": "all_required_rows",
+ "noise_std": 0.00034816091558578403,
+ "scored_at": "2026-10-25T09:30:33",
+ "ci_vs_parent": {},
+ "gain_norm": null,
+ "significant": false,
+ "parity_max_abs_diff": 7.428228855133057e-06,
+ "us_per_row": 32.333135075168684,
+ "runtime_s": 1274.0379845816642,
+ "peak_mem": 127.64453125,
+ "artifact_mb": 0.6802968978881836,
+ "constraint_failures": [],
+ "constraints_ok": true,
+ "preds_sha256": {
+  "search": "c897127344c0f2f67a4d2cbc6ca5aa266bbdefd8037ebf443e78f25f7cdce921",
+  "vault": "2c137e6ad3518992408e2585f9e0f5acb9db367a2989da10980120336811b6c1"
+ }
+}

@@ -1,0 +1,47 @@
+{
+ "operator": "seed",
+ "idea_id": null,
+ "strategy_arm": "baseline",
+ "env_image": "envs/train.sif (torch 2.7.1+cu128); inference envs/infer.sif",
+ "model_family": "rnn_gru",
+ "core_techniques": [
+  "stacked_gru",
+  "raw_features",
+  "mse_loss",
+  "full_sequence_bptt"
+ ],
+ "config_hash": "f3403d3c8c56",
+ "id": "baseline-gru-v2-s2",
+ "parent_ids": [],
+ "seed": 2,
+ "split_version": 2,
+ "git_ref": "7dfb3532e105fc5e6959510035d6227638cb892e",
+ "hypothesis": "Re-run of the reviewed vanilla 2x128 GRU baseline on split_v2 (chain-grouped search); seed replicate for noise_std.",
+ "reviewer_verdict": "accept_with_caveat",
+ "lesson_ids": [
+  "L-1"
+ ],
+ "provenance_note": "Same config and src as the reviewed baseline-gru-s0..s2 (src diff since 2e9179e is only the reviewer-requested try/finally in predict()); verdict inherited, not a new review. Only the split changed.",
+ "created_at": 1792920130.1246188,
+ "search_score": 0.4127600016445967,
+ "search_t0": 0.40741440487814184,
+ "search_t1": 0.4181055984110516,
+ "search_se": 0.00586575517576911,
+ "gain_norm": null,
+ "ci_vs_parent": {},
+ "significant": false,
+ "noise_std": 0.00034816091558578403,
+ "runtime_s": 1298.959570776031,
+ "us_per_row": 32.96706364926649,
+ "peak_mem": 127.33984375,
+ "artifact_mb": 0.680445671081543,
+ "constraints_ok": true,
+ "constraint_failures": [],
+ "parity_max_abs_diff": 8.106231689453125e-06,
+ "preds_sha256": {
+  "search": "bd34ff50499b09a48d0164ab6d0034d13a55b080375bc8fd63fdff58e2e53de5",
+  "vault": "2e59e38d844e67273bcf8b8f6747abff32aa61ff56db3bf53e5a7189cfaf0560"
+ },
+ "scored_at": "2026-10-25T09:39:50",
+ "search_mask": "all_required_rows"
+}

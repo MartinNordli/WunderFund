@@ -1,13 +1,17 @@
 # Progress (handoff file: fixed sections)
 
 ## Current best
-- baseline-gru-s1: search 0.41719 (3-seed mean 0.41678, noise_std 0.00035, bootstrap SE 0.0058),
-  reviewer accept_with_caveat. Vanilla 2x128 GRU, raw features, MSE, 8 epochs (about 7 min on one H100).
+- split_v2: baseline-gru-v2-s2 search 0.41276 (3-seed mean 0.41167, noise_std 0.00114, bootstrap SE
+  0.0059). Same code/config as the v1 baseline; reviewer verdict inherited (provenance_note in record).
+- split_v1 (superseded, split_version 1, not valid for the loop): baseline-gru-s1 search 0.41719
+  (3-seed mean 0.41678, noise_std 0.00035), reviewer accept_with_caveat. Vanilla 2x128 GRU, raw features, MSE, 8 epochs (about 7 min on one H100).
   33 us/row, about 1,300 s projected test runtime, 0.68 MB zip. Vault score sealed.
 - Public LB: baseline-gru-s0 = 0.63097 (leader 0.67406 on 2026-10-25).
 
 ## Running
-- Nothing. Waiting for the human to run scripts/rebuild_dev_v2.py (needs SECURE_DIR).
+- split_v2 rebuild done by the human (2026-10-25 10:16; train 9537, search 1070, 0 NaN), committed 7dfb353.
+  Loop scripts now count only records with split_version == data/dev/meta.json (v1 baselines tagged 1).
+- Nothing. baseline-gru-v2-s0..s2 trained, scored, noise reset (2026-10-25 09:39 UTC).
 
 ## Next (after checkpoint 1 decisions)
 1. D1 approved (2026-10-25): split_v2 drawn from features only (runs/split-v2/split_v2_report.json).
@@ -15,8 +19,9 @@
    matches. 1967 chains (max 67 seqs). Search 1070 seqs / 203 chains, train 9537, folds grouped by chain.
    0 search<->train and 0 cross-fold links by either detector (v1: 729 search<->train). Best sub-threshold
    candidates at chain ends cross search/train 325x vs 328.7 at random, so no gap sequences were dropped.
-   After the human rebuild: commit data/splits/split_v2.json, retrain the 3 baseline seeds (~25 min, needs a
-   GPU allocation), reset noise_std (bin/score --set-noise).
+   DONE 2026-10-25: rebuild, split_v2.json committed, 3 seeds retrained and scored, noise_std reset.
+   Search dropped only 0.005 (0.4168 -> 0.4117) despite removing train neighbours; noise_std rose 3x
+   (3-seed estimate, itself noisy).
    D2 still open. If approved, it should include chain-level bootstrap on search (search_chain in
    split_v2.json): sequences within a chain are correlated, so sequence-level resampling understates the SE.
 2. Vault mask is in data/dev/vault_mask.npy (D4 done, 2026-10-25). Next: anomaly-hunter pass on I-7 (what
