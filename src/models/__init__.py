@@ -1,8 +1,8 @@
 """Model registry. Each module exposes build(cfg) -> nn.Module with .family, forward(x, state)
 returning (pred, state), init_state(batch, device), and a StepWrapper for ONNX export."""
-from . import gru
+from . import gru, gru_innov
 
-REGISTRY = {"gru": gru}
+REGISTRY = {"gru": gru, "gru_innov": gru_innov}
 
 
 def get(name):
