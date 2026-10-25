@@ -14,7 +14,7 @@ import select_next  # noqa: E402
 def mk(runs, rid, t, **kw):
     d = runs / rid
     d.mkdir(parents=True)
-    rec = {"id": rid, "created_at": t, "search_score": None, **kw}
+    rec = {"id": rid, "created_at": t, "search_score": None, "split_version": build_journal.CURRENT_SPLIT, **kw}
     (d / "record.json").write_text(json.dumps(rec))
 
 
@@ -31,6 +31,10 @@ def ok(cond, msg):
 with tempfile.TemporaryDirectory() as tmp:
     runs = Path(tmp)
     v = dict(constraints_ok=True, reviewer_verdict="accept")
+    mk(runs, "old-split", 1000, strategy_arm="baseline", search_score=0.99, model_family="gru", core_techniques=["gru"],
+       constraints_ok=True, reviewer_verdict="accept", split_version=build_journal.CURRENT_SPLIT - 1)
+    ok(not build_journal.is_valid(json.loads((runs / "old-split" / "record.json").read_text())),
+       "record from an older split is invalid")
     # 1. only baselines: every arm untried; ensemble locked (1 family)
     for s in range(3):
         mk(runs, f"base-s{s}", s, strategy_arm="baseline", search_score=0.60 + s * 1e-3, model_family="gru",

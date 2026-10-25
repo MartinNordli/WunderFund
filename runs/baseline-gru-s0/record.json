@@ -41,5 +41,6 @@
  "lesson_ids": [
   "L-1"
  ],
- "provenance_note": "Trained/predicted from a working tree whose src/ equals commit 2e9179e (reviewer-verified: only the fp32 predict() change differs from da17cfc). Future runs launch only from committed worktrees."
+ "provenance_note": "Trained/predicted from a working tree whose src/ equals commit 2e9179e (reviewer-verified: only the fp32 predict() change differs from da17cfc). Future runs launch only from committed worktrees.",
+ "split_version": 1
 }

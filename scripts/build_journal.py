@@ -9,6 +9,8 @@ import os
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
+# Search scores are only comparable within one split; records without the field predate split_v2.
+CURRENT_SPLIT = json.loads((REPO / "data" / "dev" / "meta.json").read_text())["split_version"]
 
 
 def load_records(runs_dir):
@@ -29,7 +31,8 @@ def load_records(runs_dir):
 
 def is_valid(r):
     return (r.get("search_score") is not None and r.get("constraints_ok") is True
-            and r.get("reviewer_verdict") in ("accept", "accept_with_caveat"))
+            and r.get("reviewer_verdict") in ("accept", "accept_with_caveat")
+            and r.get("split_version", 1) == CURRENT_SPLIT)
 
 
 def main():
