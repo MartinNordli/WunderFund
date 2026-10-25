@@ -89,7 +89,7 @@ def fit(cfg, X, y, train_idx, val_idx=None, epochs=None, log=print, device="cuda
     best, best_state, best_epoch, hist = -1e9, None, epochs, []
     for ep in range(1, epochs + 1):
         model.train()
-        t0, tot, n = time.time(), 0.0, 0
+        t0, tot, n, part_sums = time.time(), 0.0, 0, {}
         for xb, yb, start in loader:
             xb = torch.from_numpy(xb).to(device, non_blocking=True)
             yb = torch.from_numpy(yb).to(device, non_blocking=True)
@@ -98,8 +98,13 @@ def fit(cfg, X, y, train_idx, val_idx=None, epochs=None, log=print, device="cuda
             if cfg.get("window"):
                 mask = mask & (torch.arange(xb.shape[1], device=device) >= cfg.get("burn_in", WARMUP))
             mask = mask[None].expand(xb.shape[0], -1)
-            pred, _ = model(xb)
-            loss = loss_fn(pred, yb, mask, cfg.get("loss", "mse"))
+            if cfg.get("loss") == "lattice_ce":  # model-owned discrete loss (gru_lattice)
+                loss, parts = model.loss(xb, yb, mask)
+                for k, v in parts.items():
+                    part_sums[k] = part_sums.get(k, 0.0) + v
+            else:
+                pred, _ = model(xb)
+                loss = loss_fn(pred, yb, mask, cfg.get("loss", "mse"))
             opt.zero_grad(set_to_none=True)
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), cfg.get("grad_clip", 1.0))
@@ -107,7 +112,8 @@ def fit(cfg, X, y, train_idx, val_idx=None, epochs=None, log=print, device="cuda
             sched.step()
             tot += loss.item()
             n += 1
-        rec = {"epoch": ep, "loss": tot / max(n, 1), "sec": time.time() - t0}
+        rec = {"epoch": ep, "loss": tot / max(n, 1), "sec": time.time() - t0,
+               **{k: v / max(n, 1) for k, v in part_sums.items()}}
         if val_idx is not None and len(val_idx):
             rec["val_wp"] = score_internal(model, X, y, val_idx, device)
             if rec["val_wp"] > best:

@@ -22,7 +22,7 @@ import torch
 from . import models
 from .data import load_split
 from .export import export_submission
-from .train import fit, predict
+from .train import fit, predict, score_internal
 
 
 def config_hash(cfg):
@@ -55,6 +55,12 @@ def stage_fit(cfg, run_dir, log):
     tr_idx, val_idx = split_indices(cfg, tr["folds"])
     t0 = time.time()
     model, hist, best_epoch = fit(cfg, tr["X"], tr["y"], tr_idx, val_idx, log=log)
+    if hasattr(model, "decode_mode"):  # internal-val monitor of the E_P ablation decode
+        model.decode_mode = "ep"
+        try:
+            log({"best_epoch": best_epoch, "val_wp_ep": score_internal(model, tr["X"], tr["y"], val_idx, "cuda")})
+        finally:
+            model.decode_mode = "fstar"
     (run_dir / "ckpt").mkdir(exist_ok=True)
     torch.save(model.state_dict(), run_dir / "ckpt" / "model.pt")
     meta = {"config_hash": config_hash(cfg), "best_epoch": best_epoch, "history": hist,
@@ -78,6 +84,13 @@ def stage_predict(cfg, run_dir, log, model=None):
         p = predict(model.cuda(), load_split(split)["X"])
         np.save(run_dir / "preds" / f"{split}.npy", p)
         log(f"predicted {split} {p.shape} in {time.time() - t0:.0f}s")
+        if split == "search" and hasattr(model, "decode_mode"):  # sig-1 ablation: E_P[y] decode
+            model.decode_mode = "ep"
+            try:
+                np.save(run_dir / "preds" / "search_ep.npy", predict(model, load_split(split)["X"]))
+            finally:
+                model.decode_mode = "fstar"
+            log("predicted search_ep (E_P decode ablation)")
 
 
 def stage_oof(cfg, run_dir, log):
@@ -93,6 +106,27 @@ def stage_oof(cfg, run_dir, log):
         oof[hold] = predict(m, tr["X"], hold)
         log(f"oof fold {f} done")
     oof.flush()
+
+
+def audit_units(tr, log, chunk=64):
+    """Label-unit audit over all train sequences (train labels only): group counts, worst
+    best-fit residual, smallest runner-up residual, and the share of rows clipped by K_g."""
+    from .models.gru_lattice import KMAX, UNITS, unit_groups
+    n = len(tr["ids"])
+    groups, best, second, clipped = [], [], [], np.zeros(4)
+    for i in range(0, n, chunk):
+        y = torch.from_numpy(np.ascontiguousarray(tr["y"][i:i + chunk])).cuda()
+        g, res = unit_groups(y)
+        r = res.sort(1).values
+        groups.append(g.cpu().numpy()); best.append(r[:, 0].cpu().numpy()); second.append(r[:, 1].cpu().numpy())
+        for gi in range(4):
+            sel = y[g == gi]
+            clipped[gi] += float((torch.round(sel.double() / UNITS[gi]).abs() > KMAX[gi]).sum())
+    groups, best, second = map(np.concatenate, (groups, best, second))
+    counts = np.bincount(groups, minlength=4)
+    log({"unit_audit": {"counts": dict(zip(map(str, UNITS), counts.tolist())), "KMAX": KMAX,
+                        "max_best_resid": float(best.max()), "min_second_resid": float(second.min()),
+                        "frac_beyond_K": (clipped / np.maximum(counts * tr["y"].shape[1] * 2, 1)).tolist()}})
 
 
 def main():
@@ -111,6 +145,8 @@ def main():
         cfg = {**cfg, "epochs": 1, "max_train_seqs": cfg.get("probe_seqs", 64), "val_seqs": 32}
         tr = load_split("train")
         tr_idx, val_idx = split_indices(cfg, tr["folds"])
+        if cfg.get("loss") == "lattice_ce":
+            audit_units(tr, log)
         t0 = time.time()
         fit(cfg, tr["X"], tr["y"], tr_idx, val_idx, log=log)
         log(f"probe ok in {time.time() - t0:.0f}s")
