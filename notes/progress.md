@@ -28,8 +28,12 @@
    search seqs) are the weak spot. Open: the paired chain-level SE of a difference is not yet measured
    (the first child run will show it); if ~2x the old 0.0013, only gains >~0.005 resolve. If approved, it should include chain-level bootstrap on search (search_chain in
    split_v2.json): sequences within a chain are correlated, so sequence-level resampling understates the SE.
-2. Vault mask is in data/dev/vault_mask.npy (D4 done, 2026-10-25). Next: anomaly-hunter pass on I-7 (what
-   is_scored selects), and decide on a reconstructed search mask (frozen as eval/search_mask.npy).
+2. Vault mask is in data/dev/vault_mask.npy (D4 done, 2026-10-25). Anomaly-hunter I-7 pass done (I-13..I-17,
+   commit 85e7d91): no deterministic rule; feature emulator g_A (AUC 0.90) explains the 0.41 -> 0.617 gap
+   within ~0.04. Candidate: runs/anomaly/search_mask_candidate.npy (variant A, raw features only).
+   Awaiting human: D5 freeze it as a SECONDARY scorer diagnostic (note: eval/run_eval.search_mask() would
+   make eval/search_mask.npy the PRIMARY mask, so this needs a small scorer change, not just copying the
+   file); D6 training-row weighting by g (close to D4's ban); D7 scorer-side label-dependence check on vault.
 3. Ideation round 1 (.claude/skills/ideation-round), then checkpoint 2.
 4. Research loop via scripts/select_next.py and .claude/skills/run-experiment.
 
