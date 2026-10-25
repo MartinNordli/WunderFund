@@ -41,6 +41,8 @@
 4. Research loop via scripts/select_next.py and .claude/skills/run-experiment.
 
 ## Open questions
+- Legality: the retrieval search surfaced a participant write-up for THIS competition (github.com/dozken/wunder,
+  jy447.github.io). Nobody opens or uses it; every strategist brief says so (2026-10-25).
 - D1-D4 in the setup report below.
 - Search is in-distribution with train (adversarial AUC 0.47) but the vault is not (0.99). The search-to-LB
   correlation must be tracked from the first experiments.
