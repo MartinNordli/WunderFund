@@ -7,13 +7,20 @@
 - Public LB: baseline-gru-s0 = 0.63097 (leader 0.67406 on 2026-10-25).
 
 ## Running
-- Nothing. Stopped at checkpoint 1.
+- Nothing. Waiting for the human to run scripts/rebuild_dev_v2.py (needs SECURE_DIR).
 
 ## Next (after checkpoint 1 decisions)
-1. Apply the split decision (D1) and scorer diagnostics (D2). If the split changes, retrain the 3 baseline
-   seeds (~25 min) and reset noise_std.
-2. After the human copies the vault mask into data/dev: anomaly-hunter pass on I-7 (what is_scored selects),
-   and decide on a reconstructed search mask (frozen as eval/search_mask.npy).
+1. D1 approved (2026-10-25): split_v2 drawn from features only (runs/split-v2/split_v2_report.json).
+   Links = rarity-weighted exact-equality score >= 120 (cross-period null max 101.5) UNION I-11 strict L1
+   matches. 1967 chains (max 67 seqs). Search 1070 seqs / 203 chains, train 9537, folds grouped by chain.
+   0 search<->train and 0 cross-fold links by either detector (v1: 729 search<->train). Best sub-threshold
+   candidates at chain ends cross search/train 325x vs 328.7 at random, so no gap sequences were dropped.
+   After the human rebuild: commit data/splits/split_v2.json, retrain the 3 baseline seeds (~25 min, needs a
+   GPU allocation), reset noise_std (bin/score --set-noise).
+   D2 still open. If approved, it should include chain-level bootstrap on search (search_chain in
+   split_v2.json): sequences within a chain are correlated, so sequence-level resampling understates the SE.
+2. Vault mask is in data/dev/vault_mask.npy (D4 done, 2026-10-25). Next: anomaly-hunter pass on I-7 (what
+   is_scored selects), and decide on a reconstructed search mask (frozen as eval/search_mask.npy).
 3. Ideation round 1 (.claude/skills/ideation-round), then checkpoint 2.
 4. Research loop via scripts/select_next.py and .claude/skills/run-experiment.
 
