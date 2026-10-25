@@ -32,7 +32,9 @@
    commit 85e7d91): no deterministic rule; feature emulator g_A (AUC 0.90) explains the 0.41 -> 0.617 gap
    within ~0.04. Candidate: runs/anomaly/search_mask_candidate.npy (variant A, raw features only).
    Human decisions 2026-10-25: D5 YES (secondary only), D6 NO (no g-weighting in training for now),
-   D7 YES, low priority. Original framing: D5 freeze it as a SECONDARY scorer diagnostic (note: eval/run_eval.search_mask() would
+   D7 YES, low priority. D5 done: eval/search_mask_emulated_v2.npz frozen (382e75d); v2 baselines
+   search_masked 0.5346/0.5358/0.5356 (anomaly-hunter predicted 0.535). Next: ideation round 1.
+   Original framing: D5 freeze it as a SECONDARY scorer diagnostic (note: eval/run_eval.search_mask() would
    make eval/search_mask.npy the PRIMARY mask, so this needs a small scorer change, not just copying the
    file); D6 training-row weighting by g (close to D4's ban); D7 scorer-side label-dependence check on vault.
 3. Ideation round 1 (.claude/skills/ideation-round), then checkpoint 2.
