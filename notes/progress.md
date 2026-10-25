@@ -18,6 +18,10 @@
   0.469 group -0.024, 0.657 group +0.011, 44 us/row. Meets kill criterion; reviewer running.
   First measured paired chain-level SE of a difference: ~0.0037, so only gains >~0.007 resolve.
 - GPU 1 now: cons-sig4-1 (sig-4 innovation inputs + event bits), implementer running.
+- cons-gm1-1 (wmse, config only) search 0.43126 (+0.0184, CI [+0.0124, +0.0242]), masked 0.5524 (+0.017);
+  cons-gm1-2 (+0.1 pooled Pearson) 0.43165, indistinguishable. Candidate new best = cons-gm1-1 (simpler).
+  gain_norm 16 > 3 = protocol surprise -> reviewer audit + seed reruns (rev-gm1-s0/s1 on GPU 0), then
+  checkpoint 4 with the human; then LB submission of runs/cons-gm1-1/submission.zip if the audit passes.
 
 ## Next (after checkpoint 1 decisions)
 1. D1 approved (2026-10-25): split_v2 drawn from features only (runs/split-v2/split_v2_report.json).

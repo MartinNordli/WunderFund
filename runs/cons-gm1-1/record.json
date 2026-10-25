@@ -1,0 +1,82 @@
+{
+ "id": "cons-gm1-1",
+ "parent_ids": [
+  "baseline-gru-v2-s2"
+ ],
+ "operator": "mutation",
+ "idea_id": "gm-1",
+ "strategy_arm": "conservative",
+ "split_version": 2,
+ "hypothesis": "The |clip y|-weighted MSE targets the weighted-Pearson population optimum f* = E[|y|y|x]/E[|y||x] (I-1) and gains >= 0.005 on all-rows search over the plain-MSE parent.",
+ "git_ref": "5e0f98ecb3caea3b4daa4ef2e49b987b4fae14cd",
+ "config_hash": "18056c97f584",
+ "seed": 2,
+ "env_image": "envs/train.sif (torch 2.7.1+cu128); inference envs/infer.sif",
+ "model_family": "rnn_gru",
+ "core_techniques": [
+  "stacked_gru",
+  "raw_features",
+  "abs_y_weighted_mse_loss",
+  "full_sequence_bptt"
+ ],
+ "train_time_s": 666,
+ "search_score": 0.43126038641502756,
+ "search_t0": 0.4279158338969708,
+ "search_t1": 0.43460493893308433,
+ "search_se": 0.012188055232546327,
+ "gain_norm": 16.201696713123226,
+ "ci_vs_parent": {
+  "baseline-gru-v2-s2": {
+   "mean": 0.018433352094720228,
+   "lo": 0.012441331260270349,
+   "hi": 0.02423288938164953,
+   "sd": 0.0029255931404231577,
+   "n_boot": 2000,
+   "unit": "group"
+  }
+ },
+ "significant": true,
+ "noise_std": 0.0011418794647257977,
+ "runtime_s": 1319.2521732558962,
+ "us_per_row": 33.48196495207958,
+ "peak_mem": 130.20703125,
+ "artifact_mb": 0.680821418762207,
+ "constraints_ok": true,
+ "constraint_failures": [],
+ "parity_max_abs_diff": 8.918344974517822e-06,
+ "preds_sha256": {
+  "search": "803d407527a25d73bd7098ca8e06f5b35e6aa6a16b0d61777066acf09b0f9ac6",
+  "vault": "5895c162252d7c1285783651715721ca58e50dee3726e7f942b42c87d0057deb"
+ },
+ "scored_at": "2026-10-25T12:32:14",
+ "search_mask": "all_required_rows",
+ "search_se_seq": 0.005948828659497648,
+ "search_vault_mix": 0.48803531790754623,
+ "search_by_unit": {
+  "0.12543": {
+   "score": 0.5928530217624113,
+   "t0": 0.5892531930520956,
+   "t1": 0.596452850472727,
+   "n_seq": 114
+  },
+  "0.24133": {
+   "score": 0.5277018139077336,
+   "t0": 0.5113345017096518,
+   "t1": 0.5440691261058154,
+   "n_seq": 101
+  },
+  "0.46854": {
+   "score": 0.37837224786884954,
+   "t0": 0.3764058256493141,
+   "t1": 0.380338670088385,
+   "n_seq": 400
+  },
+  "0.65687": {
+   "score": 0.27349014493646306,
+   "t0": 0.27504452664619866,
+   "t1": 0.27193576322672747,
+   "n_seq": 455
+  }
+ },
+ "search_masked": 0.5524014070770966
+}
