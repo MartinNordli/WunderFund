@@ -116,15 +116,24 @@ def bootstrap_counts(n_seq, n_boot=2000, seed=0):
     return rng.multinomial(n_seq, np.full(n_seq, 1.0 / n_seq), size=n_boot).astype(np.float64)
 
 
-def paired_bootstrap(stats_a, stats_b, n_boot=2000, seed=0, alpha=0.05):
-    """Sequence-level paired bootstrap of S(a) - S(b) on identical rows.
+def group_bootstrap_counts(groups, n_boot=2000, seed=0):
+    """Resample whole groups (e.g. chains of adjacent sequences); returns per-sequence multiplicities."""
+    _, inv = np.unique(np.asarray(groups), return_inverse=True)
+    return bootstrap_counts(inv.max() + 1, n_boot, seed)[:, inv]
+
+
+def paired_bootstrap(stats_a, stats_b, n_boot=2000, seed=0, alpha=0.05, groups=None):
+    """Paired bootstrap of S(a) - S(b) on identical rows, over sequences or over groups of sequences.
 
     Both stats arrays must be built over the same rows with the same ref shift.
     """
-    counts = bootstrap_counts(stats_a.shape[0], n_boot, seed)
+    if groups is None:
+        counts = bootstrap_counts(stats_a.shape[0], n_boot, seed)
+    else:
+        counts = group_bootstrap_counts(groups, n_boot, seed)
     _, sa = score_from_stats(stats_a, counts)
     _, sb = score_from_stats(stats_b, counts)
     d = sa - sb
     lo, hi = np.quantile(d, [alpha / 2, 1 - alpha / 2])
     return {"mean": float(d.mean()), "lo": float(lo), "hi": float(hi), "sd": float(d.std(ddof=1)),
-            "n_boot": n_boot, "unit": "sequence"}
+            "n_boot": n_boot, "unit": "sequence" if groups is None else "group"}

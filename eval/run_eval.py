@@ -26,11 +26,15 @@ ZIP_LIMIT_MB = 20.0
 RAM_LIMIT_MB = 16 * 1024
 PARITY_ATOL = 2e-3             # max |batched - row-by-row| on required rows of the check sample
 N_BOOT = 2000
+# Per-sequence target units (notes/data_card.md, Targets) and the vault's unit mix as predicted from
+# features only (data card, Train-vs-valid shift; no vault labels involved). Diagnostics only (D2).
+UNITS = (0.12543, 0.24133, 0.46854, 0.65687)
+VAULT_UNIT_MIX = (0.21, 0.19, 0.23, 0.37)
 
 SCORER_FIELDS = ("search_score", "search_t0", "search_t1", "search_se", "gain_norm", "ci_vs_parent",
                  "significant", "noise_std", "runtime_s", "us_per_row", "peak_mem", "artifact_mb",
                  "constraints_ok", "constraint_failures", "parity_max_abs_diff", "preds_sha256",
-                 "scored_at", "search_mask")
+                 "scored_at", "search_mask", "search_se_seq", "search_vault_mix", "search_by_unit")
 
 
 def sha256(path):
@@ -76,6 +80,45 @@ def search_mask(repo, n):
     return m, "all_required_rows"
 
 
+def search_chains(repo, n):
+    """Chain id per search sequence from the frozen split that data/dev was built from."""
+    v = json.loads((repo / "data/dev/meta.json").read_text())["split_version"]
+    sp = json.loads((repo / "data/splits" / f"split_v{v}.json").read_text())
+    assert np.array_equal(np.array(sp["search_ids"]), np.load(repo / "data/dev/search_ids.npy"))
+    chains = np.array(sp["search_chain"]) if "search_chain" in sp else np.arange(n)  # v1: no chains
+    assert chains.shape == (n,)
+    return chains
+
+
+def seq_units(y):
+    """Unit group index per sequence: the unit whose integer multiples fit the nonzero targets best."""
+    units = np.array(UNITS)
+    out = np.empty(len(y), dtype=np.int64)
+    for s in range(len(y)):
+        t = np.asarray(y[s, WARMUP:], dtype=np.float64).ravel()
+        t = t[t != 0]
+        r = t[None] / units[:, None]
+        resid = np.abs(r - np.round(r)).mean(1)
+        out[s] = int(resid.argmin())
+        # UNITS carry 5 decimals, so large k drift a little; a wrong unit leaves residuals near 0.25.
+        assert resid[out[s]] < 0.05, f"search seq {s}: no unit fits (residuals {resid})"
+    return out
+
+
+def unit_diagnostics(stats, units):
+    """Search WP per unit group, and pooled WP with sequences reweighted to the vault's predicted unit mix."""
+    n = len(units)
+    by_unit, f = {}, np.zeros(n)
+    for g, u in enumerate(UNITS):
+        sel = units == g
+        rho, s = metric.score_from_stats(stats[sel]) if sel.any() else ((0.0, 0.0), None)
+        by_unit[str(u)] = {"score": s, "t0": float(rho[0]), "t1": float(rho[1]), "n_seq": int(sel.sum())}
+        if sel.any():
+            f[sel] = VAULT_UNIT_MIX[g] / (sel.sum() / n)
+    _, vault_mix = metric.score_from_stats(stats * f[:, None, None])
+    return by_unit, vault_mix
+
+
 def score_run(a):
     repo, secure = Path(a.repo), Path(a.secure)
     run = repo / "runs" / a.run_id
@@ -94,16 +137,20 @@ def score_run(a):
     m_s, mask_name = search_mask(repo, len(y_s))
 
     exact, stats = evaluate(y_s, p_s, m_s)
-    counts = metric.bootstrap_counts(len(y_s), N_BOOT, seed=0)
-    _, boot = metric.score_from_stats(stats, counts)
+    chains = search_chains(repo, len(y_s))
+    _, boot = metric.score_from_stats(stats, metric.group_bootstrap_counts(chains, N_BOOT, seed=0))
+    _, boot_seq = metric.score_from_stats(stats, metric.bootstrap_counts(len(y_s), N_BOOT, seed=0))
+    by_unit, vault_mix = unit_diagnostics(stats, seq_units(y_s))
     noise_f = repo / "eval" / "noise.json"
     noise_std = json.loads(noise_f.read_text())["noise_std"] if noise_f.exists() else None
 
     out = {"id": a.run_id, "search_score": exact["score"], "search_t0": exact["t0"], "search_t1": exact["t1"],
-           "search_rows": exact["rows"], "search_se": float(boot.std(ddof=1)), "search_mask": mask_name,
+           "search_rows": exact["rows"], "search_se": float(boot.std(ddof=1)),
+           "search_se_seq": float(boot_seq.std(ddof=1)), "search_vault_mix": vault_mix,
+           "search_by_unit": by_unit, "search_mask": mask_name,
            "noise_std": noise_std, "scored_at": dt.datetime.now().isoformat(timespec="seconds")}
 
-    # Parent comparisons (paired, identical rows, sequence-level bootstrap).
+    # Parent comparisons (paired, identical rows, chain-level bootstrap: chains are correlated).
     cis, gains = {}, {}
     for pid in rec.get("parent_ids") or []:
         pp = repo / "runs" / pid / "preds" / "search.npy"
@@ -115,7 +162,7 @@ def score_run(a):
         if par_score.get("preds_sha256", {}).get("search") not in (None, sha256(pp)):
             raise ValueError(f"parent {pid} search preds changed since it was scored")
         _, stats_p = evaluate(y_s, load_preds(pp, len(y_s)), m_s)
-        cis[pid] = metric.paired_bootstrap(stats, stats_p, N_BOOT, seed=0)
+        cis[pid] = metric.paired_bootstrap(stats, stats_p, N_BOOT, seed=0, groups=chains)
         if noise_std:
             gains[pid] = (exact["score"] - par_score["search_score"]) / noise_std
     out["ci_vs_parent"] = cis
@@ -168,11 +215,13 @@ def score_run(a):
     (run / "score.json").write_text(json.dumps(out, indent=1))
     rec.update({k: out.get(k) for k in SCORER_FIELDS})
     rec_path.write_text(json.dumps(rec, indent=1))
-    summary = {k: out[k] for k in ("id", "search_score", "search_t0", "search_t1", "search_se", "gain_norm",
+    summary = {k: out[k] for k in ("id", "search_score", "search_t0", "search_t1", "search_se", "search_se_seq",
+                                   "search_vault_mix", "gain_norm",
                                    "significant", "constraints_ok", "constraint_failures", "runtime_s",
                                    "parity_max_abs_diff", "artifact_mb")}
     summary["ci_vs_parent"] = {k: (v and {kk: round(vv, 6) for kk, vv in v.items() if kk in ("mean", "lo", "hi")})
                                for k, v in cis.items()}
+    summary["search_by_unit"] = {u: (d["score"] and round(d["score"], 5), d["n_seq"]) for u, d in by_unit.items()}
     print(json.dumps(summary, indent=1))
 
 
