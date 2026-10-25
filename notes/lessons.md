@@ -60,6 +60,9 @@ noise_std with CI, and scope/caveats. Merge or discard duplicates.
   - More data points (2026-10-25): cons-gm1-1 and cons-gm1-2 vs baseline-gru-v2-s2 (same trunk and seed, loss change
     only) both have paired sd 0.0029. So even a one-line loss change on the same seed decorrelates the search errors
     almost as much as a head swap. Budget about 0.003 paired sd for any retrained 2-model diff on split_v2.
+  - Counter-example (2026-10-25): cons-sig4-1 vs baseline-gru-v2-s2 (same seed, input augmentation only, L-7) has paired
+    sd 0.0017. That is half the loss-change value. So the 0.003 budget is conservative, but the sd ranges over 0.0017-0.0035
+    and is not predictable from the size of the change.
 
 ### L-5: Train on the metric's row weights: |clip y|-weighted MSE (the f* = E[|y_c| y_c | x] / E[|y_c| | x] estimator) beats plain MSE by about +0.018 on the 2x128 GRU, and most of the gain survives the emulated mask
 - Run: cons-gm1-1 vs baseline-gru-v2-s2 (current best before this run). Isolated causal change: config `loss`
@@ -99,3 +102,40 @@ noise_std with CI, and scope/caveats. Merge or discard duplicates.
     roughly 0.003 paired sd (L-4) to be detected.
   - Within noise, prefer wmse alone (no extra code, about 2% faster training).
   - pooled_wpearson is verified against the numpy metric (tests/test_pooled_wpearson.py) and can be reused.
+
+### L-7: Give the GRU explicit causal first differences: pre-whitened AR(1) innovations of all 112 inputs plus 3 exact change bits add about +0.008, spread evenly across unit groups (raw-level GRU, 8 epochs)
+- Run: cons-sig4-1 vs baseline-gru-v2-s2 (same seed 2, trunk, mse loss and schedule). Isolated causal change: GRU input
+  112 -> 227 = [x | e | bits], e_j = clip((x_t - phi_j x_{t-1} - c_j) / sigma_j, +-5), with constants fitted on 512 train
+  seqs (the internal val is excluded), and 3 bits (i0 price, i1 price and i0 trade group changed). Innovations and bits
+  were not ablated separately.
+- Measured:
+  - search all-rows +0.0076 = 6.6 noise_std, paired chain CI [+0.0042, +0.0108] (paired sd 0.0017), significant.
+  - Masked (g_A emulation) +0.0049, no CI.
+  - Per unit (0.125/0.241/0.469/0.657): +0.010 / +0.011 / +0.010 / +0.009.
+  - Internal val +0.011 at the best epoch, and above the parent at every epoch (+0.011 at epoch 1).
+- Against the current best: cons-gm1-1 (wmse, 0.43126) is still 0.011 higher on search and 0.012 higher on masked.
+  The innovation gain was measured on an mse parent. The wmse gain (L-5) sits in the 0.657 and 0.241 groups, while
+  this gain is even across all four groups, so the two look complementary. Whether they add up is untested
+  (crossover xo-gm1-sig4-1).
+- Mechanism: the +-5 clip rarely binds. Over 32 train seqs on rows 99+, the clip fraction is 0.1% for i0 p, 1.1% for
+  i1 p and 0.6% on i0 price-change rows (runs/cons-sig4-1/logs/review_check.json). So e works as a rescaled difference,
+  not a saturated change flag. Event rates are 18% / 10% / 33%.
+- Scope/caveats:
+  - One seed. The masked gain is right at the idea's +0.005 kill line.
+  - Cost: +13 us/row (32.5 -> 45.8). The projected 1803 s is still under the 2700 s budget.
+  - The a2/a3 deconvolved driver adds nothing: its unsmoothed form is a linear function of x and e (precheck
+    incremental R^2 <= 0.0004 on |t|, 0 on the signed residual). Do not revisit it without a new argument.
+
+### L-8: In the 1-thread row loop, cost scales with the number of ops, not FLOPs: each ORT node or numpy call costs about 1 us. Keep per-row feature engineering out of the ONNX graph and fuse numpy ops
+- Run: cons-sig4-1 export variants (runs/cons-sig4-1/logs/stdout.log, the ORT profile and selfcheck lines).
+  - Front-end inside ONNX (13 elementwise nodes): 55.7 us/row. Lean single-row graph (27 nodes): 51.7 us/row.
+  - numpy front-end + core-only ONNX: 45.6 us/row. The parent is 33.2 in the same session.
+  - In the profile every elementwise node (Equal, Mul, Sub, Clip, Min, Concat, Cast, Not) costs about the same, with
+    the 112-wide vectors. That is about 1.3 us per node unprofiled ((51.7 - 33.2) / ~14).
+- Isolated causal change: placement of the same arithmetic (ONNX vs numpy). Model and preds are identical, parity 5e-6.
+- Scope/caveats:
+  - The numpy front-end is also not free: about 10 us for ~15 calls. A cheaper path folds the constants
+    (e = clip(x*a - prev*b - d)) and uses one compare + np.logical_or.reduceat for the bits.
+  - The parent's torch-exported GRU core already carries Transpose/Squeeze/Reshape nodes (6 in the profile), which
+    are a cheap speed target. Untested.
+  - Complements L-3: there is a fixed cost per op (this lesson) plus about 0.04 us per head output (L-3).
