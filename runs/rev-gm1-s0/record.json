@@ -1,0 +1,83 @@
+{
+ "id": "rev-gm1-s0",
+ "parent_ids": [
+  "baseline-gru-v2-s0"
+ ],
+ "operator": "seed",
+ "idea_id": "gm-1",
+ "strategy_arm": "conservative",
+ "split_version": 2,
+ "hypothesis": "Reviewer seed rerun of cons-gm1-1 (wmse loss) with seed 0, paired with the same-seed mse parent baseline-gru-v2-s0: the |clip y|-weighted MSE gain (+0.018 at seed 2) replicates across seeds.",
+ "git_ref": "5e0f98ecb3caea3b4daa4ef2e49b987b4fae14cd",
+ "config_hash": "9f597a92ea48",
+ "seed": 0,
+ "env_image": "envs/train.sif (torch 2.7.1+cu128); inference envs/infer.sif",
+ "model_family": "rnn_gru",
+ "core_techniques": [
+  "stacked_gru",
+  "raw_features",
+  "abs_y_weighted_mse_loss",
+  "full_sequence_bptt"
+ ],
+ "provenance_note": "Launched by the reviewer from the repo root (no wt/<id> worktree); src/ at main is byte-identical to 5e0f98e (git diff --stat 5e0f98e main -- src/ empty at launch). Config = runs/cons-gm1-1/config.json with only the seed changed.",
+ "created_at": 1792931688.582788,
+ "search_score": 0.4312506907108494,
+ "search_t0": 0.4275645489421746,
+ "search_t1": 0.43493683247952425,
+ "search_se": 0.012224977524872283,
+ "gain_norm": 18.187716326921162,
+ "ci_vs_parent": {
+  "baseline-gru-v2-s0": {
+   "mean": 0.02069034577291513,
+   "lo": 0.014957755559774846,
+   "hi": 0.026175837333650243,
+   "sd": 0.002823290666283288,
+   "n_boot": 2000,
+   "unit": "group"
+  }
+ },
+ "significant": true,
+ "noise_std": 0.0011418794647257977,
+ "runtime_s": 1279.7787037110538,
+ "us_per_row": 32.4802200004342,
+ "peak_mem": 126.7421875,
+ "artifact_mb": 0.6805305480957031,
+ "constraints_ok": true,
+ "constraint_failures": [],
+ "parity_max_abs_diff": 1.827627420425415e-05,
+ "preds_sha256": {
+  "search": "c8f6f49bed7ae1676b6694c846f9dc53b39b3b40ec354d065550861137c946bd",
+  "vault": "af47a44f84410c6016a32a4e9f5bd780a13f3f374dddfbf9f426dafc18835fad"
+ },
+ "scored_at": "2026-10-25T12:49:33",
+ "search_mask": "all_required_rows",
+ "search_se_seq": 0.006013352369247437,
+ "search_vault_mix": 0.488338785392862,
+ "search_by_unit": {
+  "0.12543": {
+   "score": 0.5974427064227961,
+   "t0": 0.5937587647213516,
+   "t1": 0.6011266481242405,
+   "n_seq": 114
+  },
+  "0.24133": {
+   "score": 0.5252315272004635,
+   "t0": 0.5123834323010178,
+   "t1": 0.5380796220999092,
+   "n_seq": 101
+  },
+  "0.46854": {
+   "score": 0.3776560253336099,
+   "t0": 0.37125270429458945,
+   "t1": 0.3840593463726304,
+   "n_seq": 400
+  },
+  "0.65687": {
+   "score": 0.2737292267793719,
+   "t0": 0.2778465227253155,
+   "t1": 0.26961193083342827,
+   "n_seq": 455
+  }
+ },
+ "search_masked": 0.5524765289332879
+}

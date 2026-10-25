@@ -57,3 +57,45 @@ noise_std with CI, and scope/caveats. Merge or discard duplicates.
   - Consequence for idea design: kill criteria with a +0.005 gain threshold sit below the detectable effect. Set
     them at >= 2x the expected paired sd, or plan multi-seed runs.
   - Per-unit scores on the small groups (101-114 seqs) are noisier still and have no CI from the scorer.
+  - More data points (2026-10-25): cons-gm1-1 and cons-gm1-2 vs baseline-gru-v2-s2 (same trunk and seed, loss change
+    only) both have paired sd 0.0029. So even a one-line loss change on the same seed decorrelates the search errors
+    almost as much as a head swap. Budget about 0.003 paired sd for any retrained 2-model diff on split_v2.
+
+### L-5: Train on the metric's row weights: |clip y|-weighted MSE (the f* = E[|y_c| y_c | x] / E[|y_c| | x] estimator) beats plain MSE by about +0.018 on the 2x128 GRU, and most of the gain survives the emulated mask
+- Run: cons-gm1-1 vs baseline-gru-v2-s2 (current best before this run). Isolated causal change: config `loss`
+  mse -> wmse only. src/ is byte-identical (diff 7dfb353..5e0f98e touches only runs/cons-gm1-1/config.json), and
+  the seed, data order, schedule and best epoch (8) are the same.
+- Measured:
+  - search all-rows +0.0184 = 16.2 noise_std, paired chain-bootstrap CI [+0.0124, +0.0242] (6.3 paired sd),
+    significant; masked (g_A emulation) +0.0168.
+  - Internal val (256 fold-0 train seqs, independent of search) +0.0199 at epoch 8, and above the parent at every
+    epoch (+0.012 at epoch 1).
+  - Per unit (0.125/0.241/0.469/0.657): +0.004 / +0.013 / +0.001 / +0.028. The gain sits in the 0.657 group,
+    which I-3 flags as over-dispersed and biased under the unweighted fit, and in the 0.241 group.
+- Size check: I-1 predicted +0.014..0.016 from ridge/LightGBM. The GRU gains slightly more, which is plausible for
+  a model that can also shift its sequence level. I-16 predicted the weighting gain shrinks under the mask. On ridge
+  it kept 78% under g_A (0.0125 -> 0.0098); here it keeps 91%. That is consistent with g_A, and g_B was not scored.
+- Scope/caveats:
+  - One scored seed so far. Seed reruns rev-gm1-s0/-s1 (each paired with the same-seed mse parent) are trained
+    and pending scoring. Their internal val repeats the gain: +0.0203 / +0.0204 vs mse s0 / s1.
+  - Default for all regression heads from now on: compare new ideas against a wmse parent, not an mse one.
+  - L-2 is the same principle for distributional heads. The lattice gain in L-3 (+0.0029 n.s. vs mse) is now
+    below this wmse baseline.
+  - Inference is unchanged (33.5 us/row, 0.68 MB), so the gain costs nothing.
+
+### L-6: A pooled-batch weighted-Pearson auxiliary loss at lambda = 0.1 adds nothing measurable on top of wmse
+- Run: cons-gm1-2 vs cons-gm1-1 (same seed, same trunk). Isolated causal change: + 0.1 * (1 - rho_w), with rho_w
+  the |clip y|-weighted Pearson pooled over the masked rows of the 32-sequence minibatch (src/train.py
+  pooled_wpearson, f7b3921).
+- Measured:
+  - search +0.0004 (0.43165 vs 0.43126) = 0.34 noise_std; masked +0.0003; internal val +0.0004 at epoch 8, with
+    curves within 0.0015 at every epoch.
+  - Per unit within +-0.0015. No paired CI between the two siblings was computed. Against parent s2 the two CIs
+    are almost identical ([+0.0130, +0.0247] vs [+0.0124, +0.0242]).
+- Why: the term is about 4% of the loss (0.1 * (1 - 0.45) against wmse about 1.4). Also, wmse already estimates
+  the population optimum of the same metric (I-1), so the Pearson gradient mostly points where wmse already goes.
+- Scope/caveats:
+  - Only lambda = 0.1 was tested. lambda = 0.5 (idea gm-1's other arm) is untested, but it would have to beat the
+    roughly 0.003 paired sd (L-4) to be detected.
+  - Within noise, prefer wmse alone (no extra code, about 2% faster training).
+  - pooled_wpearson is verified against the numpy metric (tests/test_pooled_wpearson.py) and can be reused.

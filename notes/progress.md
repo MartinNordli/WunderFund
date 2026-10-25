@@ -1,6 +1,10 @@
 # Progress (handoff file: fixed sections)
 
 ## Current best
+- cons-gm1-1 (2026-10-25): 2x128 GRU, raw features, |clip y|-weighted MSE (config-only change from the
+  baseline). Search 0.43126, masked 0.5524; seeds 0/1/2 = 0.43125/0.42928/0.43126 (mean 0.4306), each
+  +0.017..+0.021 over its same-seed mse parent with CI excluding 0. Reviewer accept_with_caveat (L-5).
+  33.5 us/row, 0.68 MB. Previous best below.
 - split_v2: baseline-gru-v2-s2 search 0.41276 (3-seed mean 0.41167, noise_std 0.00114, bootstrap SE
   0.0059). Same code/config as the v1 baseline; reviewer verdict inherited (provenance_note in record).
 - split_v1 (superseded, split_version 1, not valid for the loop): baseline-gru-s1 search 0.41719
