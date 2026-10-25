@@ -31,7 +31,8 @@
 2. Vault mask is in data/dev/vault_mask.npy (D4 done, 2026-10-25). Anomaly-hunter I-7 pass done (I-13..I-17,
    commit 85e7d91): no deterministic rule; feature emulator g_A (AUC 0.90) explains the 0.41 -> 0.617 gap
    within ~0.04. Candidate: runs/anomaly/search_mask_candidate.npy (variant A, raw features only).
-   Awaiting human: D5 freeze it as a SECONDARY scorer diagnostic (note: eval/run_eval.search_mask() would
+   Human decisions 2026-10-25: D5 YES (secondary only), D6 NO (no g-weighting in training for now),
+   D7 YES, low priority. Original framing: D5 freeze it as a SECONDARY scorer diagnostic (note: eval/run_eval.search_mask() would
    make eval/search_mask.npy the PRIMARY mask, so this needs a small scorer change, not just copying the
    file); D6 training-row weighting by g (close to D4's ban); D7 scorer-side label-dependence check on vault.
 3. Ideation round 1 (.claude/skills/ideation-round), then checkpoint 2.

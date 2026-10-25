@@ -34,7 +34,7 @@ VAULT_UNIT_MIX = (0.21, 0.19, 0.23, 0.37)
 SCORER_FIELDS = ("search_score", "search_t0", "search_t1", "search_se", "gain_norm", "ci_vs_parent",
                  "significant", "noise_std", "runtime_s", "us_per_row", "peak_mem", "artifact_mb",
                  "constraints_ok", "constraint_failures", "parity_max_abs_diff", "preds_sha256",
-                 "scored_at", "search_mask", "search_se_seq", "search_vault_mix", "search_by_unit")
+                 "scored_at", "search_mask", "search_se_seq", "search_vault_mix", "search_by_unit", "search_masked")
 
 
 def sha256(path):
@@ -78,6 +78,20 @@ def search_mask(repo, n):
     m = np.zeros((n, SEQ_LEN), dtype=bool)
     m[:, WARMUP:] = True
     return m, "all_required_rows"
+
+
+def emulated_search_mask(repo, n):
+    """Secondary diagnostic mask (D5): one frozen Bernoulli draw from the feature-only emulator of the official
+    is_scored mask (notes/insights.md I-14..I-17). Never the primary search score."""
+    v = json.loads((repo / "data/dev/meta.json").read_text())["split_version"]
+    f = repo / "eval" / f"search_mask_emulated_v{v}.npz"
+    if not f.exists():
+        return None
+    z = np.load(f)
+    assert np.array_equal(z["search_ids"], np.load(repo / "data/dev/search_ids.npy"))
+    m = np.unpackbits(z["packed"], axis=1, count=SEQ_LEN).astype(bool)
+    assert m.shape == (n, SEQ_LEN) and not m[:, :WARMUP].any()
+    return m
 
 
 def search_chains(repo, n):
@@ -141,13 +155,15 @@ def score_run(a):
     _, boot = metric.score_from_stats(stats, metric.group_bootstrap_counts(chains, N_BOOT, seed=0))
     _, boot_seq = metric.score_from_stats(stats, metric.bootstrap_counts(len(y_s), N_BOOT, seed=0))
     by_unit, vault_mix = unit_diagnostics(stats, seq_units(y_s))
+    m_emu = emulated_search_mask(repo, len(y_s))
+    masked = evaluate(y_s, p_s, m_emu)[0]["score"] if m_emu is not None else None
     noise_f = repo / "eval" / "noise.json"
     noise_std = json.loads(noise_f.read_text())["noise_std"] if noise_f.exists() else None
 
     out = {"id": a.run_id, "search_score": exact["score"], "search_t0": exact["t0"], "search_t1": exact["t1"],
            "search_rows": exact["rows"], "search_se": float(boot.std(ddof=1)),
            "search_se_seq": float(boot_seq.std(ddof=1)), "search_vault_mix": vault_mix,
-           "search_by_unit": by_unit, "search_mask": mask_name,
+           "search_by_unit": by_unit, "search_masked": masked, "search_mask": mask_name,
            "noise_std": noise_std, "scored_at": dt.datetime.now().isoformat(timespec="seconds")}
 
     # Parent comparisons (paired, identical rows, chain-level bootstrap: chains are correlated).
@@ -216,7 +232,7 @@ def score_run(a):
     rec.update({k: out.get(k) for k in SCORER_FIELDS})
     rec_path.write_text(json.dumps(rec, indent=1))
     summary = {k: out[k] for k in ("id", "search_score", "search_t0", "search_t1", "search_se", "search_se_seq",
-                                   "search_vault_mix", "gain_norm",
+                                   "search_vault_mix", "search_masked", "gain_norm",
                                    "significant", "constraints_ok", "constraint_failures", "runtime_s",
                                    "parity_max_abs_diff", "artifact_mb")}
     summary["ci_vs_parent"] = {k: (v and {kk: round(vv, 6) for kk, vv in v.items() if kk in ("mean", "lo", "hi")})
