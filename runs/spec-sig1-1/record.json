@@ -1,0 +1,96 @@
+{
+ "id": "spec-sig1-1",
+ "parent_ids": [
+  "baseline-gru-v2-s2"
+ ],
+ "operator": "mutation",
+ "idea_id": "sig-1",
+ "strategy_arm": "tuned_specialist",
+ "split_version": 2,
+ "hypothesis": "Replacing the MSE head with a unit-group head plus per-group categorical heads over the integer tick count k (plain CE), decoded in-graph as the |y|-weighted conditional mean f* = E_P[|y_c| y_c] / E_P[|y_c|], gains >= 0.005 on all-rows and masked search, mostly in the two large-unit groups.",
+ "git_ref": "68bbf3f8cafadfa259b3ef9809308cde4a48d3c1",
+ "config_hash": "a505dd45718c",
+ "seed": 2,
+ "env_image": "envs/train.sif (torch 2.7.1+cu128); inference envs/infer.sif",
+ "model_family": "rnn_gru",
+ "core_techniques": [
+  "stacked_gru",
+  "raw_features",
+  "full_sequence_bptt",
+  "discrete_lattice_head",
+  "unit_group_head",
+  "cross_entropy",
+  "weighted_conditional_mean_decode"
+ ],
+ "train_time_s": 499.3,
+ "extra_preds": {
+  "search_ep": "preds/search_ep.npy: same weights, E_P[y_c] decode (ablation, search only)"
+ },
+ "selfcheck_us_per_row": 43.86,
+ "parity_max_abs_diff_seq0": 1.18e-05,
+ "search_score": 0.41583022115958934,
+ "search_t0": 0.4124879736811359,
+ "search_t1": 0.41917246863804286,
+ "search_se": 0.01225150467903396,
+ "gain_norm": 2.6887422095202527,
+ "ci_vs_parent": {
+  "baseline-gru-v2-s2": {
+   "mean": 0.002943976808394685,
+   "lo": -0.004467710662323802,
+   "hi": 0.009841394136614601,
+   "sd": 0.0035399909104586107,
+   "n_boot": 2000,
+   "unit": "group"
+  }
+ },
+ "significant": false,
+ "noise_std": 0.0011418794647257977,
+ "runtime_s": 1738.1612012480618,
+ "us_per_row": 44.11427163868211,
+ "peak_mem": 128.11328125,
+ "artifact_mb": 0.8032732009887695,
+ "constraints_ok": true,
+ "constraint_failures": [],
+ "parity_max_abs_diff": 1.5780329704284668e-05,
+ "preds_sha256": {
+  "search": "4c8112ac640aae6f5b522aa2ff736be87d9be53a01b5ee82a28b564c2838a44e",
+  "vault": "6445f966314e93a873bbc768a97f53f1c9abafd097c21f1a65496e9ee6a1a6b9"
+ },
+ "scored_at": "2026-10-25T12:26:28",
+ "search_mask": "all_required_rows",
+ "search_se_seq": 0.005975173549285721,
+ "search_vault_mix": 0.47465886290304815,
+ "search_by_unit": {
+  "0.12543": {
+   "score": 0.5822140147224795,
+   "t0": 0.578313708764896,
+   "t1": 0.5861143206800631,
+   "n_seq": 114
+  },
+  "0.24133": {
+   "score": 0.5061087697799472,
+   "t0": 0.48969367434109773,
+   "t1": 0.5225238652187968,
+   "n_seq": 101
+  },
+  "0.46854": {
+   "score": 0.35318826555854244,
+   "t0": 0.3494149996117657,
+   "t1": 0.3569615315053191,
+   "n_seq": 400
+  },
+  "0.65687": {
+   "score": 0.2566829153361686,
+   "t0": 0.2601627786757157,
+   "t1": 0.2532030519966216,
+   "n_seq": 455
+  }
+ },
+ "search_masked": 0.5380362563209653,
+ "reviewer_verdict": "accept_with_caveat",
+ "lesson_ids": [
+  "L-2",
+  "L-3",
+  "L-4"
+ ]
+}

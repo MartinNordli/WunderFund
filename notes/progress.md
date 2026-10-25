@@ -11,7 +11,13 @@
 ## Running
 - split_v2 rebuild done by the human (2026-10-25 10:16; train 9537, search 1070, 0 NaN), committed 7dfb353.
   Loop scripts now count only records with split_version == data/dev/meta.json (v1 baselines tagged 1).
-- Nothing. baseline-gru-v2-s0..s2 trained, scored, noise reset (2026-10-25 09:39 UTC).
+- Wave 1 (2026-10-25): implementer on GPU 0 runs cons-gm1-1 (wmse) then cons-gm1-2 (wmse + 0.1 pooled
+  Pearson); implementer on GPU 1 runs spec-sig1-1 (lattice head + f* decode; also preds/search_ep.npy ablation).
+  Parent baseline-gru-v2-s2 (7dfb353). Then: bin/score each, reviewer, journal.
+- spec-sig1-1 scored: search 0.41583 (+0.0029, chain CI [-0.0045, +0.0098]), masked 0.5380 (+0.0024),
+  0.469 group -0.024, 0.657 group +0.011, 44 us/row. Meets kill criterion; reviewer running.
+  First measured paired chain-level SE of a difference: ~0.0037, so only gains >~0.007 resolve.
+- GPU 1 now: cons-sig4-1 (sig-4 innovation inputs + event bits), implementer running.
 
 ## Next (after checkpoint 1 decisions)
 1. D1 approved (2026-10-25): split_v2 drawn from features only (runs/split-v2/split_v2_report.json).

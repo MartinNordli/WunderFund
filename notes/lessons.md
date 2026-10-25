@@ -15,3 +15,45 @@ noise_std with CI, and scope/caveats. Merge or discard duplicates.
   sequences. Keep the toggle inside predict() (also used for val/best-epoch scoring). Use try/finally so that an
   exception does not leave TF32 off for the rest of training. A parity diff near 1e-3 on a new run first suggests a
   precision mismatch, not a causality bug.
+
+### L-2: Decode any distributional head with the metric-optimal f* = E[|y_c| y_c | x] / E[|y_c| | x], not E_P[y]
+- Run: spec-sig1-1 (lattice categorical head on the 2x128 GRU). Isolated causal change: decode only; the weights
+  are identical, and E_P[y_c] is swapped for the |y_c|-weighted conditional mean (theory: insights I-1).
+- Measured: internal val WP (256 fold-0 train seqs) 0.4137 (f*) vs 0.3931 (E_P), +0.021. That is about 18 noise_std
+  if read on the search scale, but it is internal val with no CI and not a scorer number. preds/search_ep.npy
+  exists but is unscored.
+- Scope/caveats: one model and one seed. It applies to any head that outputs a distribution (categorical, mixture,
+  quantiles). f* is a convex combination of clipped values, so it is bounded in [-2, 2] and needs only a tiny
+  denominator guard. Zero-mass classes (k = 0) drop out of f*, as I-1 predicts.
+
+### L-3: A per-group categorical (tick-lattice) CE head does not beat MSE regression on the GRU trunk at matched budget; it redistributes skill across unit groups, so always read per-unit scores next to the global WP
+- Run: spec-sig1-1 vs baseline-gru-v2-s2 (current best). Isolated causal change: head + loss + decode (MSE
+  regression -> 4-way group head + per-target k categoricals with plain CE, f* decode). Trunk, schedule, 8 epochs
+  and seed are unchanged.
+- Measured:
+  - search all-rows +0.0029 = 2.69 noise_std, paired chain-bootstrap 95% CI [-0.0045, +0.0098], not significant;
+    masked +0.0024.
+  - Per unit: 0.125 -0.006, 0.241 -0.009, 0.469 -0.0245, 0.657 +0.011. Against the 3-seed sd of each unit's score
+    (0.0002 / 0.0017 / 0.0020 / 0.0018), these are -25 / -5 / -12 / +7 sd.
+  - The global score rose while within-group skill fell in 3 of 4 groups. The most likely gain is between-group
+    calibration (one-hot P(g) puts each group on its own tick scale) plus the 0.657 group.
+- Scope/caveats:
+  - One seed, 8-epoch OneCycle. The lattice starts slower (epoch-1 val 0.28 vs 0.37), so a longer matched
+    schedule is untested.
+  - The joint (s, delta) lattice (sig-1's parity argument) was not tested; only per-target marginals were.
+  - Cost: 268 head outputs + softmaxes + decode added 11.6 us/row (32.5 -> 44.1), not the +2 us the idea
+    estimated. Budget about 0.04 us per head output for 1-thread ONNX.
+  - A follow-up that wants the 0.657-group gain should keep the MSE trunk/head for the other groups (e.g. a
+    regulariser or per-group mixture) rather than replace it.
+
+### L-4: On split_v2 a paired search diff has bootstrap sd of about 0.0035, about 3x seed noise_std (0.00114); gain_norm > 2 is not evidence, and a 2-model diff needs about +0.007 to be significant
+- Run: spec-sig1-1 vs baseline-gru-v2-s2: gain_norm 2.69 (> 2x noise) with CI [-0.0045, +0.0098] (sd 0.0035,
+  2000 chain-level resamples), significant=false.
+- Isolated causal change: none (evaluation property). The sequence/chain resampling captures sampling noise over
+  1070 search seqs, which seed noise_std does not.
+- Scope/caveats:
+  - The sd is measured for one pair of similar GRU models. For more correlated pairs (e.g. small tweaks of the
+    same model) the paired sd will be smaller; for very different models it may be larger.
+  - Consequence for idea design: kill criteria with a +0.005 gain threshold sit below the detectable effect. Set
+    them at >= 2x the expected paired sd, or plan multi-seed runs.
+  - Per-unit scores on the small groups (101-114 seqs) are noisier still and have no CI from the scorer.
