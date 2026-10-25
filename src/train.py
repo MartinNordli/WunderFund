@@ -41,6 +41,23 @@ def loss_fn(pred, y, mask, kind):
     return (err * w).sum() / w.sum().clamp_min(1e-8)
 
 
+def pooled_wpearson(pred, y, mask):
+    """Differentiable |clip y|-weighted Pearson pooled over all masked rows of the whole batch
+    (all sequences together, like the scorer), per target, averaged over targets.
+
+    pred, y: (B, T, 2); mask: (B, T) bool. Computed in float64 for stable sums."""
+    y = y.clamp(-CLIP, CLIP).double()
+    p = pred.clamp(-CLIP, CLIP).double()  # scorer clips predictions too
+    w = mask[..., None].double() * y.abs()
+    sw = w.sum(dim=(0, 1)).clamp_min(1e-12)  # (2,)
+    yc = y - (w * y).sum(dim=(0, 1)) / sw
+    pc = p - (w * p).sum(dim=(0, 1)) / sw
+    cov = (w * yc * pc).sum(dim=(0, 1))
+    var = (w * yc * yc).sum(dim=(0, 1)) * (w * pc * pc).sum(dim=(0, 1))
+    rho = cov / var.clamp_min(1e-12).sqrt()
+    return rho.mean().float()
+
+
 @torch.no_grad()
 def predict(model, X, idx=None, batch_size=64, device="cuda"):
     """Full-sequence stateful prediction. Returns float32 (n, T, 2) in sorted(idx) order;
@@ -90,6 +107,7 @@ def fit(cfg, X, y, train_idx, val_idx=None, epochs=None, log=print, device="cuda
     for ep in range(1, epochs + 1):
         model.train()
         t0, tot, n = time.time(), 0.0, 0
+        tot_rho, n_rho = 0.0, 0
         for xb, yb, start in loader:
             xb = torch.from_numpy(xb).to(device, non_blocking=True)
             yb = torch.from_numpy(yb).to(device, non_blocking=True)
@@ -100,6 +118,11 @@ def fit(cfg, X, y, train_idx, val_idx=None, epochs=None, log=print, device="cuda
             mask = mask[None].expand(xb.shape[0], -1)
             pred, _ = model(xb)
             loss = loss_fn(pred, yb, mask, cfg.get("loss", "mse"))
+            lam = cfg.get("pearson_lambda", 0.0)
+            if lam and xb.shape[0] >= cfg.get("pearson_min_seqs", 16):  # pooled rho needs many seqs
+                rho = pooled_wpearson(pred, yb, mask)
+                loss = loss + lam * (1.0 - rho)
+                tot_rho, n_rho = tot_rho + rho.item(), n_rho + 1
             opt.zero_grad(set_to_none=True)
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), cfg.get("grad_clip", 1.0))
@@ -108,6 +131,8 @@ def fit(cfg, X, y, train_idx, val_idx=None, epochs=None, log=print, device="cuda
             tot += loss.item()
             n += 1
         rec = {"epoch": ep, "loss": tot / max(n, 1), "sec": time.time() - t0}
+        if n_rho:
+            rec["train_batch_rho"] = tot_rho / n_rho
         if val_idx is not None and len(val_idx):
             rec["val_wp"] = score_internal(model, X, y, val_idx, device)
             if rec["val_wp"] > best:
