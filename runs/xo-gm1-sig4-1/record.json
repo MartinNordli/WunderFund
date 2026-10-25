@@ -1,0 +1,95 @@
+{
+ "id": "xo-gm1-sig4-1",
+ "parent_ids": [
+  "cons-gm1-1",
+  "cons-sig4-1"
+ ],
+ "operator": "crossover",
+ "idea_id": "gm-1+sig-4",
+ "strategy_arm": "conservative",
+ "split_version": 2,
+ "hypothesis": "The |y|-weighted loss (gm-1, +0.018) and the innovation inputs (sig-4, +0.0076) act on different parts (loss vs inputs) and stack.",
+ "git_ref": "6a73f0acb82e2a5dc1011eeef2d1eb4b6c2afd0f",
+ "config_hash": "e02b55482dd8",
+ "seed": 2,
+ "env_image": "envs/train.sif (torch 2.7.1+cu128); inference envs/infer.sif",
+ "model_family": "rnn_gru",
+ "core_techniques": [
+  "ar1_innovation_inputs",
+  "event_bits",
+  "full_sequence_bptt",
+  "raw_features",
+  "stacked_gru",
+  "wmse_loss"
+ ],
+ "train_time_s": 415.48744082450867,
+ "provenance_note": "Config-only crossover run by the orchestrator: sig-4 code (commit 6a73f0a) with loss wmse; no code change.",
+ "created_at": 1792932998.9277744,
+ "search_score": 0.43883327913973774,
+ "search_t0": 0.4351179722630789,
+ "search_t1": 0.4425485860163966,
+ "search_se": 0.012103057856224281,
+ "gain_norm": 16.234501342091853,
+ "ci_vs_parent": {
+  "cons-gm1-1": {
+   "mean": 0.0075955386779629494,
+   "lo": 0.0041175613315885375,
+   "hi": 0.011063196588209643,
+   "sd": 0.0017672659719386121,
+   "n_boot": 2000,
+   "unit": "group"
+  },
+  "cons-sig4-1": {
+   "mean": 0.018435629746486874,
+   "lo": 0.013097990543840688,
+   "hi": 0.023528158050893845,
+   "sd": 0.0026804875317968675,
+   "n_boot": 2000,
+   "unit": "group"
+  }
+ },
+ "significant": true,
+ "noise_std": 0.0011418794647257977,
+ "runtime_s": 1799.749888056249,
+ "us_per_row": 45.677463423635345,
+ "peak_mem": 126.81640625,
+ "artifact_mb": 0.8396434783935547,
+ "constraints_ok": true,
+ "constraint_failures": [],
+ "parity_max_abs_diff": 7.927417755126953e-06,
+ "preds_sha256": {
+  "search": "b9ca7db813c9506c5e678d4fd703e2468f69b42d11e0bda8848fcba08a66109e",
+  "vault": "c2603bbe80ed0d2421e1d4d036b6c4ea63b10939a08b9eb89799faded25a42fe"
+ },
+ "scored_at": "2026-10-25T12:56:54",
+ "search_mask": "all_required_rows",
+ "search_se_seq": 0.005824838603167187,
+ "search_vault_mix": 0.4951984687308969,
+ "search_by_unit": {
+  "0.12543": {
+   "score": 0.6073832618045363,
+   "t0": 0.6074536919874203,
+   "t1": 0.6073128316216523,
+   "n_seq": 114
+  },
+  "0.24133": {
+   "score": 0.5334673729276354,
+   "t0": 0.5127972983079195,
+   "t1": 0.5541374475473511,
+   "n_seq": 101
+  },
+  "0.46854": {
+   "score": 0.3884718571958229,
+   "t0": 0.38268270724444287,
+   "t1": 0.3942610071472029,
+   "n_seq": 400
+  },
+  "0.65687": {
+   "score": 0.28280521041069984,
+   "t0": 0.28608491369548034,
+   "t1": 0.27952550712591934,
+   "n_seq": 455
+  }
+ },
+ "search_masked": 0.5566437256302735
+}
