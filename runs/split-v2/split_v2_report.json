@@ -1,0 +1,47 @@
+{
+ "thr": 120.0,
+ "seed": 20261025,
+ "n_score_links": 9800,
+ "n_links_union": 13806,
+ "n_chains": 1967,
+ "chain_size_q_.5_.9_.99_max(by seq)": [
+  9.0,
+  35.0,
+  58.0,
+  67
+ ],
+ "singleton_chains": 478,
+ "search_seqs": 1070,
+ "search_chains": 203,
+ "train_seqs": 9537,
+ "fold_sizes": [
+  1908,
+  1908,
+  1907,
+  1907,
+  1907
+ ],
+ "search_overlap_with_v1_search": 106,
+ "l1_strict_matches": 4539,
+ "l1_strict_split_combos_v1": {
+  "search<->search": 36,
+  "search<->train": 729,
+  "train<->train": 3241,
+  "vault<->vault": 533
+ },
+ "l1_strict_split_combos_v2": {
+  "search<->search": 406,
+  "train<->train": 3600,
+  "vault<->vault": 533
+ },
+ "l1_strict_train_pairs_cross_fold_v2": 0,
+ "l1_strict_train_pairs_same_fold_v2": 3600,
+ "l1_strict_pairs_not_in_same_chain": 0,
+ "l1_strict_pairs_total_trainparquet": 4006,
+ "chain_end_best_candidate_combos_v2": {
+  "search<->search": 12,
+  "search<->train": 325,
+  "train<->train": 1475
+ },
+ "chain_end_cross_search_train_expected_if_random": 328.7
+}
