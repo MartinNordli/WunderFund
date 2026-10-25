@@ -22,7 +22,11 @@
    DONE 2026-10-25: rebuild, split_v2.json committed, 3 seeds retrained and scored, noise_std reset.
    Search dropped only 0.005 (0.4168 -> 0.4117) despite removing train neighbours; noise_std rose 3x
    (3-seed estimate, itself noisy).
-   D2 still open. If approved, it should include chain-level bootstrap on search (search_chain in
+   D2 approved by the human 2026-10-25 and implemented (commit 0e2e130, eval/test_d2.py); v2 baselines
+   rescored, search_score bit-identical. Chain SE 0.013 vs sequence SE 0.006. Vault-mix reweighted search
+   ~0.469. Per unit (0.125/0.241/0.469/0.657): ~0.588/0.516/0.376/0.244, so the large-unit groups (80% of
+   search seqs) are the weak spot. Open: the paired chain-level SE of a difference is not yet measured
+   (the first child run will show it); if ~2x the old 0.0013, only gains >~0.005 resolve. If approved, it should include chain-level bootstrap on search (search_chain in
    split_v2.json): sequences within a chain are correlated, so sequence-level resampling understates the SE.
 2. Vault mask is in data/dev/vault_mask.npy (D4 done, 2026-10-25). Next: anomaly-hunter pass on I-7 (what
    is_scored selects), and decide on a reconstructed search mask (frozen as eval/search_mask.npy).

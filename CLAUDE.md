@@ -35,8 +35,9 @@ Deadline: 2026-11-15 23:59 UTC (final submission). 5 LB submissions/day.
 - Skills: .claude/skills/run-experiment (loop steps 3-5), .claude/skills/ideation-round (section 7).
 
 ## Deviations from the protocol defaults (approved or pending at checkpoint 1)
-- Paired bootstrap resamples whole sequences, not rows: rows within a sequence are autocorrelated, so
-  row resampling would understate the CI.
+- Paired bootstrap resamples whole chains of adjacent sequences (split_v2 search_chain; D2, 2026-10-25),
+  not rows or single sequences: both are autocorrelated, and the chain SE is ~2.2x the sequence SE.
+  Scorer diagnostics (not selection criteria): search_by_unit, search_vault_mix, search_se_seq.
 - "Test" predictions do not exist locally (the test set is hidden). The deployable artifact is
   runs/<id>/submission/ (+ submission.zip built by the scorer).
 - OOF predictions (preds/oof.npy) are produced lazily (`src.main oof`), only before a node enters the
