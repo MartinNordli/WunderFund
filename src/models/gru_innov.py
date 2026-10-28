@@ -23,7 +23,7 @@ NF = 112
 class InnovGRU(nn.Module):
     family = "rnn_gru"
 
-    def __init__(self, hidden=128, layers=2):
+    def __init__(self, hidden=128, layers=2, aux_horizons=()):
         super().__init__()
         self.hidden, self.layers = hidden, layers
         self.register_buffer("phi", torch.zeros(NF))
@@ -31,6 +31,11 @@ class InnovGRU(nn.Module):
         self.register_buffer("inv_sigma", torch.ones(NF))
         n_in = 2 * NF + len(EVENT_GROUPS)
         self.gru = StackedGRU(n_in=n_in, hidden=hidden, layers=layers)
+        # b-futy: training-only future-target head on the top GRU state, 2 outputs (t0, t1) per horizon.
+        # Built after the GRU so the main path's initialisation (and RNG stream) matches the parent.
+        # Never exported: StepWrapper only runs self.gru.
+        self.aux_horizons = tuple(int(h) for h in aux_horizons)
+        self.aux_head = nn.Linear(hidden, 2 * len(self.aux_horizons)) if self.aux_horizons else None
 
     def fit_constants(self, X, idx, seed=0):
         k = fit_ar1(X, idx, seed=seed)
@@ -56,14 +61,20 @@ class InnovGRU(nn.Module):
                 for a, b in EVENT_GROUPS]
         return torch.cat([x, e, *bits], -1), prev_seq, seen_seq
 
-    def forward(self, x, state=None):
+    def forward(self, x, state=None, return_aux=False):
+        """Returns (pred (B,T,2), state); with return_aux also aux (B,T,2*len(aux_horizons)),
+        column 2k+j = prediction of clip(y_j[s + aux_horizons[k]])."""
         if state is None:
             state = self.init_state(x.shape[0], x.device)
         L = self.layers
         h, prev, seen = state[:L], state[L], state[L + 1]
         inp, prev_seq, seen_seq = self.features(x, prev, seen)
-        pred, new_h = self.gru(inp, h)
-        return pred, [*new_h, x[:, -1:], torch.ones_like(seen)]
+        z, new_h = self.gru.encode(inp, h)
+        pred = self.gru.reg_head(z)
+        new_state = [*new_h, x[:, -1:], torch.ones_like(seen)]
+        if return_aux:
+            return pred, new_state, self.aux_head(z)
+        return pred, new_state
 
 
 class StepWrapper(nn.Module):
@@ -100,4 +111,5 @@ class StepWrapper(nn.Module):
 
 
 def build(cfg):
-    return InnovGRU(hidden=cfg.get("hidden", 128), layers=cfg.get("layers", 2))
+    return InnovGRU(hidden=cfg.get("hidden", 128), layers=cfg.get("layers", 2),
+                    aux_horizons=cfg.get("aux_horizons") or ())
