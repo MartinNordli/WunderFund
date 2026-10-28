@@ -29,7 +29,7 @@ def weighted_pearson_np(y, p):
     return float((w * yc * pc).sum() / den) if den > 0 else 0.0
 
 
-def loss_fn(pred, y, mask, kind):
+def loss_fn(pred, y, mask, kind, level_lambda=0.0):
     fin = torch.isfinite(y)  # rows without a target (NaN) carry zero weight
     y = torch.where(fin, y, torch.zeros_like(y)).clamp(-CLIP, CLIP)
     err = (pred - y) ** 2
@@ -40,7 +40,22 @@ def loss_fn(pred, y, mask, kind):
     else:
         raise ValueError(kind)
     w = w * fin
-    return (err * w).sum() / w.sum().clamp_min(1e-8)
+    wsum = w.sum().clamp_min(1e-8)
+    loss = (err * w).sum() / wsum
+    if level_lambda:
+        loss = loss + level_lambda * within_seq_loss(pred, y, w, wsum)
+    return loss
+
+
+def within_seq_loss(pred, y, w, wsum):
+    """Level-decoupled term (training only, d-3): weighted squared error after removing each
+    sequence's w-weighted mean (over its supervised rows, per target) from both y and pred.
+    pred, y, w: (B, T, 2); the means are taken over T for each (sequence, target)."""
+    ws = w.sum(1, keepdim=True).clamp_min(1e-8)
+    ybar = (w * y).sum(1, keepdim=True) / ws
+    fbar = (w * pred).sum(1, keepdim=True) / ws
+    dev = ((y - ybar) - (pred - fbar)) ** 2
+    return (dev * w).sum() / wsum
 
 
 @torch.no_grad()
@@ -109,7 +124,7 @@ def fit(cfg, X, y, train_idx, val_idx=None, epochs=None, log=print, device="cuda
                 mask = mask & (torch.arange(xb.shape[1], device=device) >= cfg.get("burn_in", WARMUP))
             mask = mask[None].expand(xb.shape[0], -1)
             pred, _ = model(xb)
-            loss = loss_fn(pred, yb, mask, cfg.get("loss", "mse"))
+            loss = loss_fn(pred, yb, mask, cfg.get("loss", "mse"), cfg.get("level_lambda", 0.0))
             opt.zero_grad(set_to_none=True)
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), cfg.get("grad_clip", 1.0))
