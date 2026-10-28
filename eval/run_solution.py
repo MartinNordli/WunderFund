@@ -49,7 +49,9 @@ def run_seqs(args):
     preds = np.zeros((len(seq_rows), SEQ_LEN, 2), dtype=np.float32)
     secs, errors = [], []
     for j, r in enumerate(seq_rows):
-        feats = np.ascontiguousarray(X[r], dtype=np.float32)
+        # Real copy: ascontiguousarray on a contiguous memmap row is a view, so cold pages would be
+        # read from disk inside the timed loop (approved fix, 2026-10-28).
+        feats = np.array(X[r], dtype=np.float32, copy=True)
         seq = int(ids[r])
         t = time.perf_counter()
         for step in range(SEQ_LEN):
