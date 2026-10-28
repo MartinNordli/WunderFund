@@ -32,11 +32,13 @@ def read_core(path, nf, groups):
     groups = [tuple(g) for g in groups]
     cells = event_cells(groups)
     W0 = init[grus[0].input[1]]
-    assert W0.shape[-1] == 2 * nf + len(groups), W0.shape
-    zero = np.zeros_like(W0[..., :1])
-    cols = [W0[..., 2 * nf + groups.index(c):2 * nf + groups.index(c) + 1] if c in groups else zero
-            for c in cells]
-    W0 = np.concatenate([W0[..., :2 * nf], *cols], -1).astype(np.float32)
+    if W0.shape[-1] == 2 * nf + len(groups):  # torch export: bit columns in EVENT_GROUPS order
+        zero = np.zeros_like(W0[..., :1])
+        cols = [W0[..., 2 * nf + groups.index(c):2 * nf + groups.index(c) + 1] if c in groups else zero
+                for c in cells]
+        W0 = np.concatenate([W0[..., :2 * nf], *cols], -1).astype(np.float32)
+    else:  # already lean (exported through postprocess): bit columns are the cells
+        assert W0.shape[-1] == 2 * nf + len(cells), W0.shape
     layers = [(W0 if i == 0 else init[g.input[1]], init[g.input[2]], init[g.input[3]], list(g.attribute))
               for i, g in enumerate(grus)]
     bias = next(i for i in add.input if i in init)
