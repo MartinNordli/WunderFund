@@ -20,4 +20,6 @@ def export_submission(model, cfg, sub_dir):
     for name, text in extra.items():
         (sub_dir / name).write_text(text)
     shutil.copy(Path(__file__).with_name(template), sub_dir / "solution.py")
+    if hasattr(step, "postprocess"):
+        step.postprocess(sub_dir)
     return sub_dir

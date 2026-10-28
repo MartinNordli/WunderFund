@@ -67,9 +67,10 @@ class InnovGRU(nn.Module):
 
 
 class StepWrapper(nn.Module):
-    """ONNX export: only the recurrent core (input = the assembled 227-vector). The causal front-end
-    (innovations + event bits) runs in numpy in src/solution_innov.py with the constants from
-    input_constants.json; a node-per-op ONNX front-end cost ~18 us/row of ORT op overhead."""
+    """ONNX export: only the recurrent core (input = the assembled 227-vector), leaned by postprocess()
+    (src/fast_innov.py). The causal front-end (innovations + event bits) runs in numpy in
+    src/solution_innov_fast.py with the constants from input_constants.json; a node-per-op ONNX
+    front-end cost ~18 us/row of ORT op overhead."""
 
     def __init__(self, model):
         super().__init__()
@@ -88,7 +89,14 @@ class StepWrapper(nn.Module):
     def solution_files(self):
         k = {n: getattr(self.model, n).detach().cpu().tolist() for n in ("phi", "c", "inv_sigma")}
         k.update(event_groups=[list(g) for g in EVENT_GROUPS], e_clip=E_CLIP)
-        return "solution_innov.py", {"input_constants.json": json.dumps(k)}
+        self._constants = k
+        return "solution_innov_fast.py", {}
+
+    def postprocess(self, sub_dir):
+        """Swap the torch export for the lean core and write the constants (src/fast_innov.py)."""
+        from ..fast_innov import leanify
+        self._constants.update(leanify(str(sub_dir / "model.onnx"), NF, list(EVENT_GROUPS)))
+        (sub_dir / "input_constants.json").write_text(json.dumps(self._constants))
 
 
 def build(cfg):
