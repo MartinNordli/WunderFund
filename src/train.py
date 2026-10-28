@@ -99,7 +99,7 @@ def fit(cfg, X, y, train_idx, val_idx=None, epochs=None, log=print, device="cuda
     opt = torch.optim.AdamW(model.parameters(), lr=cfg["lr"], weight_decay=cfg.get("weight_decay", 0.0))
     epochs = epochs or cfg["epochs"]
     loader = BatchLoader(X, y, train_idx, cfg["batch_size"], shuffle=True, seed=cfg["seed"],
-                         window=cfg.get("window"))
+                         window=cfg.get("window"), thin_q=cfg.get("thin_q"))
     total = epochs * len(loader)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=cfg["lr"], total_steps=total,
                                                 pct_start=cfg.get("warmup_frac", 0.05))
@@ -108,7 +108,8 @@ def fit(cfg, X, y, train_idx, val_idx=None, epochs=None, log=print, device="cuda
         model.train()
         t0, tot, n = time.time(), 0.0, 0
         tot_rho, n_rho = 0.0, 0
-        for xb, yb, start in loader:
+        for item in loader:
+            xb, yb, start = item[:3]
             xb = torch.from_numpy(xb).to(device, non_blocking=True)
             yb = torch.from_numpy(yb).to(device, non_blocking=True)
             steps = torch.arange(start, start + xb.shape[1], device=device)
@@ -116,6 +117,8 @@ def fit(cfg, X, y, train_idx, val_idx=None, epochs=None, log=print, device="cuda
             if cfg.get("window"):
                 mask = mask & (torch.arange(xb.shape[1], device=device) >= cfg.get("burn_in", WARMUP))
             mask = mask[None].expand(xb.shape[0], -1)
+            if len(item) > 3:  # thinned batch: drop right padding (warm-up rows are kept, so index >= 99 is required)
+                mask = mask & torch.from_numpy(item[3]).to(device, non_blocking=True)
             pred, _ = model(xb)
             loss = loss_fn(pred, yb, mask, cfg.get("loss", "mse"))
             lam = cfg.get("pearson_lambda", 0.0)

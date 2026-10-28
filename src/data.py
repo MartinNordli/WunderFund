@@ -36,6 +36,44 @@ def required_mask(n_steps: int = SEQ_LEN) -> np.ndarray:
     return np.arange(n_steps) >= WARMUP
 
 
+# Event columns for time-compression thinning (idea sig-3): i0 price vector (0-21), i0 trade group
+# (44-51), i1 price vector (52-73), i1 trade group (96-103). Volume-only and a0-a7 changes are "quiet".
+EVENT_COLS = np.r_[0:22, 44:52, 52:74, 96:104]
+
+
+def event_rows(X):
+    """X: (B, T, F). True where any event column differs from the previous row (row 0: True)."""
+    xe = X[:, :, EVENT_COLS]
+    ev = np.ones(X.shape[:2], bool)
+    ev[:, 1:] = (xe[:, 1:] != xe[:, :-1]).any(-1)
+    return ev
+
+
+def thin_batch(X, y, rng, q_max=0.5):
+    """Epoch-preserving time compression (sig-3). Per sequence draw q ~ U(0, q_max) and delete each quiet
+    required row (step >= WARMUP, no event-column change) with probability q. Warm-up rows 0-98 and every
+    event row are kept. Kept rows are compacted in their original order with their own labels and the batch
+    is right-padded with zeros. Since a deleted row repeats its predecessor's event columns, the change
+    pattern of the kept rows is exactly the original one.
+
+    Returns X', y', valid (B, T') bool (False on padding), and the kept fraction per sequence."""
+    B, T = X.shape[:2]
+    ev = event_rows(X)
+    keep = ev | (rng.random((B, T)) >= rng.uniform(0.0, q_max, (B, 1)))
+    keep[:, :WARMUP] = True
+    lens = keep.sum(1)
+    L = int(lens.max())
+    Xo = np.zeros((B, L, X.shape[2]), X.dtype)
+    yo = np.zeros((B, L, y.shape[2]), y.dtype)
+    valid = np.zeros((B, L), bool)
+    for b in range(B):
+        k = np.flatnonzero(keep[b])
+        Xo[b, :len(k)] = X[b, k]
+        yo[b, :len(k)] = y[b, k]
+        valid[b, :len(k)] = True
+    return Xo, yo, valid, lens / T
+
+
 class BatchLoader:
     """Yields (X, y) float32 batches of whole sequences from memmaps, prefetching in a thread.
 
@@ -43,8 +81,9 @@ class BatchLoader:
     step alignment information via the returned start offsets.
     """
 
-    def __init__(self, X, y, idx, batch_size, shuffle=True, seed=0, window=None, prefetch=3):
+    def __init__(self, X, y, idx, batch_size, shuffle=True, seed=0, window=None, prefetch=3, thin_q=None):
         self.X, self.y, self.idx = X, y, np.asarray(idx)
+        self.thin_q = thin_q  # if set: yield (X, y, start, valid) with quiet rows thinned (thin_batch)
         self.bs, self.shuffle, self.window = batch_size, shuffle, window
         self.rng = np.random.default_rng(seed)
         self.prefetch = prefetch
@@ -63,7 +102,11 @@ class BatchLoader:
                 s, sl = 0, slice(None)
             X = np.ascontiguousarray(self.X[b, sl])
             y = np.ascontiguousarray(self.y[b, sl]) if self.y is not None else None
-            yield X, y, s
+            if self.thin_q:
+                X, y, valid, _ = thin_batch(X, y, self.rng, self.thin_q)
+                yield X, y, s, valid
+            else:
+                yield X, y, s
 
     def __iter__(self):
         q = queue.Queue(self.prefetch)
