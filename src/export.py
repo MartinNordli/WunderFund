@@ -16,5 +16,10 @@ def export_submission(model, cfg, sub_dir):
     torch.onnx.export(step, step.example_inputs(), str(sub_dir / "model.onnx"),
                       input_names=["features", *names], output_names=["prediction", *[f"next_{n}" for n in names]],
                       opset_version=17, dynamo=False)
-    shutil.copy(Path(__file__).with_name("solution_template.py"), sub_dir / "solution.py")
+    if hasattr(step, "export_extra"):  # extra ONNX graphs (e.g. a second recurrent cell)
+        step.export_extra(sub_dir)
+    template, extra = step.solution_files() if hasattr(step, "solution_files") else ("solution_template.py", {})
+    for name, text in extra.items():
+        (sub_dir / name).write_text(text)
+    shutil.copy(Path(__file__).with_name(template), sub_dir / "solution.py")
     return sub_dir
