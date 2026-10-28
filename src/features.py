@@ -39,7 +39,8 @@ def fit_ar1(X, idx, n_seqs=512, seed=0):
     c = my - phi * mx
     resid_var = np.maximum(vy - phi * cxy, 1e-8)
     return {"phi": phi.astype(np.float32), "c": c.astype(np.float32),
-            "sigma": np.sqrt(resid_var).astype(np.float32), "n_pairs": int(n), "n_seqs": int(len(idx))}
+            "sigma": np.sqrt(resid_var).astype(np.float32), "n_pairs": int(n), "n_seqs": int(len(idx)),
+            "idx": idx}
 
 
 def innovations_np(x, phi, c, sigma):

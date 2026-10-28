@@ -30,7 +30,8 @@ def weighted_pearson_np(y, p):
 
 
 def loss_fn(pred, y, mask, kind):
-    y = y.clamp(-CLIP, CLIP)
+    fin = torch.isfinite(y)  # rows without a target (NaN) carry zero weight
+    y = torch.where(fin, y, torch.zeros_like(y)).clamp(-CLIP, CLIP)
     err = (pred - y) ** 2
     if kind == "mse":
         w = mask[..., None].expand_as(err).float()
@@ -38,6 +39,7 @@ def loss_fn(pred, y, mask, kind):
         w = mask[..., None].float() * y.abs()
     else:
         raise ValueError(kind)
+    w = w * fin
     return (err * w).sum() / w.sum().clamp_min(1e-8)
 
 
@@ -67,7 +69,9 @@ def predict(model, X, idx=None, batch_size=64, device="cuda"):
 def score_internal(model, X, y, idx, device):
     p = predict(model, X, idx, device=device)
     yy = np.asarray(y[np.sort(idx)])[:, WARMUP:]
-    return float(np.mean([weighted_pearson_np(yy[..., k].ravel(), p[:, WARMUP:, k].ravel()) for k in range(2)]))
+    pp = p[:, WARMUP:]
+    fin = np.isfinite(yy)
+    return float(np.mean([weighted_pearson_np(yy[..., k][fin[..., k]], pp[..., k][fin[..., k]]) for k in range(2)]))
 
 
 def fit(cfg, X, y, train_idx, val_idx=None, epochs=None, log=print, device="cuda"):
@@ -81,7 +85,10 @@ def fit(cfg, X, y, train_idx, val_idx=None, epochs=None, log=print, device="cuda
     model = mod.build(cfg).to(device)
     if hasattr(model, "fit_constants"):  # causal input constants, fitted on the training sequences only
         k = model.fit_constants(X, train_idx)
-        log({"input_constants": {"n_seqs": k["n_seqs"], "n_pairs": k["n_pairs"]}})
+        rec = {"n_seqs": k["n_seqs"], "n_pairs": k["n_pairs"]}
+        if hasattr(X, "split_counts"):  # full-data view: how many sampled sequences per split
+            rec["by_split"] = X.split_counts(k["idx"])
+        log({"input_constants": rec})
     opt = torch.optim.AdamW(model.parameters(), lr=cfg["lr"], weight_decay=cfg.get("weight_decay", 0.0))
     epochs = epochs or cfg["epochs"]
     loader = BatchLoader(X, y, train_idx, cfg["batch_size"], shuffle=True, seed=cfg["seed"],

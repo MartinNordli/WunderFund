@@ -20,7 +20,7 @@ import numpy as np
 import torch
 
 from . import models
-from .data import load_split
+from .data import full_train_view, load_split
 from .export import export_submission
 from .train import fit, predict
 
@@ -50,15 +50,34 @@ def logger(run_dir):
     return log
 
 
+def full_indices(cfg, X, folds):
+    """Full-data mode: train minus the internal val (unchanged) + every sequence of the extra splits,
+    as global indices into the ConcatSeqs view. max_train_seqs (smoke tests) subsamples the union."""
+    tr_idx, val_idx = split_indices({k: v for k, v in cfg.items() if k != "max_train_seqs"}, folds)
+    tr_idx = np.concatenate([tr_idx, np.arange(X.offsets[1], len(X))])
+    if cfg.get("max_train_seqs"):
+        tr_idx = np.random.default_rng(cfg["seed"]).choice(tr_idx, cfg["max_train_seqs"], replace=False)
+    return tr_idx, val_idx
+
+
 def stage_fit(cfg, run_dir, log):
     tr = load_split("train")
-    tr_idx, val_idx = split_indices(cfg, tr["folds"])
+    if cfg.get("full_labels") is not None:  # train + search/vault labels from $WF_LABELS (bin/train_full only)
+        X, y = full_train_view(cfg["full_labels"])
+        tr_idx, val_idx = full_indices(cfg, X, tr["folds"])
+        by_split = X.split_counts(tr_idx)
+        log({"full_labels": cfg["full_labels"], "train_seqs_by_split": by_split})
+    else:
+        X, y = tr["X"], tr["y"]
+        tr_idx, val_idx = split_indices(cfg, tr["folds"])
+        by_split = {"train": int(len(tr_idx))}
     t0 = time.time()
-    model, hist, best_epoch = fit(cfg, tr["X"], tr["y"], tr_idx, val_idx, log=log)
+    model, hist, best_epoch = fit(cfg, X, y, tr_idx, val_idx, log=log)
     (run_dir / "ckpt").mkdir(exist_ok=True)
     torch.save(model.state_dict(), run_dir / "ckpt" / "model.pt")
     meta = {"config_hash": config_hash(cfg), "best_epoch": best_epoch, "history": hist,
-            "train_seqs": int(len(tr_idx)), "val_seqs": int(len(val_idx)), "fit_s": time.time() - t0,
+            "train_seqs": int(len(tr_idx)), "train_seqs_by_split": by_split,
+            "val_seqs": int(len(val_idx)), "fit_s": time.time() - t0,
             "family": model.family}
     (run_dir / "train_meta.json").write_text(json.dumps(meta, indent=1))
     return model
@@ -81,6 +100,8 @@ def stage_predict(cfg, run_dir, log, model=None):
 
 
 def stage_oof(cfg, run_dir, log):
+    if cfg.get("full_labels") is not None:
+        raise RuntimeError("oof is undefined for a full_labels run (its folds would leak search/vault)")
     tr = load_split("train")
     meta = json.loads((run_dir / "train_meta.json").read_text())
     oof = np.lib.format.open_memmap(run_dir / "preds" / "oof.npy", mode="w+", dtype=np.float32,
