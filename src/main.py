@@ -75,6 +75,8 @@ def stage_fit(cfg, run_dir, log):
     model, hist, best_epoch = fit(cfg, X, y, tr_idx, val_idx, log=log)
     (run_dir / "ckpt").mkdir(exist_ok=True)
     torch.save(model.state_dict(), run_dir / "ckpt" / "model.pt")
+    if getattr(model, "raw_state_dict", None) is not None:  # EMA run: also keep the raw final weights
+        torch.save(model.raw_state_dict, run_dir / "ckpt" / "model_raw.pt")
     meta = {"config_hash": config_hash(cfg), "best_epoch": best_epoch, "history": hist,
             "train_seqs": int(len(tr_idx)), "train_seqs_by_split": by_split,
             "val_seqs": int(len(val_idx)), "fit_s": time.time() - t0,

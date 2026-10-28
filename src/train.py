@@ -1,4 +1,5 @@
 """fit / predict for sequence models on data/dev memmaps."""
+import copy
 import math
 import time
 
@@ -74,8 +75,32 @@ def score_internal(model, X, y, idx, device):
     return float(np.mean([weighted_pearson_np(yy[..., k][fin[..., k]], pp[..., k][fin[..., k]]) for k in range(2)]))
 
 
+class EMA:
+    """Exponential moving average of the parameters: ema = d_t*ema + (1-d_t)*w after every optimizer
+    step, d_t = min(d, (1+t)/(10+t)). Buffers (input constants) are fixed after fit_constants and copied
+    once at construction. Uses no RNG, so the raw-weight trajectory is unchanged."""
+
+    def __init__(self, model, decay):
+        self.decay, self.t = decay, 0
+        self.model = copy.deepcopy(model).eval()
+        for p in self.model.parameters():
+            p.requires_grad_(False)
+        for m in self.model.modules():  # deepcopy un-flattens cuDNN RNN weights
+            if isinstance(m, torch.nn.RNNBase):
+                m.flatten_parameters()
+
+    @torch.no_grad()
+    def update(self, model):
+        d = min(self.decay, (1 + self.t) / (10 + self.t))
+        self.t += 1
+        for pe, p in zip(self.model.parameters(), model.parameters()):
+            pe.mul_(d).add_(p.detach(), alpha=1 - d)
+
+
 def fit(cfg, X, y, train_idx, val_idx=None, epochs=None, log=print, device="cuda"):
     """Train a model. If val_idx is given, keeps the best-val-epoch weights.
+    With cfg["ema"] (decay), returns the EMA weights at the end of the last epoch instead (raw final
+    weights kept on model.raw_state_dict); val is logged for both raw (val_wp) and EMA (val_wp_ema).
 
     Returns (model, history, best_epoch)."""
     set_seed(cfg["seed"])
@@ -96,6 +121,7 @@ def fit(cfg, X, y, train_idx, val_idx=None, epochs=None, log=print, device="cuda
     total = epochs * len(loader)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=cfg["lr"], total_steps=total,
                                                 pct_start=cfg.get("warmup_frac", 0.05))
+    ema = EMA(model, cfg["ema"]) if cfg.get("ema") else None
     best, best_state, best_epoch, hist = -1e9, None, epochs, []
     for ep in range(1, epochs + 1):
         model.train()
@@ -115,16 +141,25 @@ def fit(cfg, X, y, train_idx, val_idx=None, epochs=None, log=print, device="cuda
             torch.nn.utils.clip_grad_norm_(model.parameters(), cfg.get("grad_clip", 1.0))
             opt.step()
             sched.step()
+            if ema is not None:
+                ema.update(model)
             tot += loss.item()
             n += 1
         rec = {"epoch": ep, "loss": tot / max(n, 1), "sec": time.time() - t0}
         if val_idx is not None and len(val_idx):
             rec["val_wp"] = score_internal(model, X, y, val_idx, device)
+            if ema is not None:
+                rec["val_wp_ema"] = score_internal(ema.model, X, y, val_idx, device)
             if rec["val_wp"] > best:
                 best, best_epoch = rec["val_wp"], ep
                 best_state = {k: v.detach().clone() for k, v in model.state_dict().items()}
         hist.append(rec)
         log(rec)
+    if ema is not None:  # deploy the EMA weights at the end of the last epoch (no best-epoch pick)
+        raw_state = {k: v.detach().clone() for k, v in model.state_dict().items()}
+        model = ema.model
+        model.raw_state_dict = raw_state
+        return model, hist, epochs
     if best_state is not None:
         model.load_state_dict(best_state)
     return model, hist, best_epoch
