@@ -34,7 +34,14 @@
 - Dispatched 2026-10-28 ~11:50 (select_next logged): GPU 0 con-sig3-1 = contrarian sig-3 (quiet-row time
   compression augmentation) on cons-gm1-2 (f7b3921); GPU 1 agg-hft2-1 = aggressive_rewrite hft-2 (move decoder
   + decoded-path features, CPU decoder probe first, AUC < 0.70 kills) on xo-gm1-sig4-1 (6a73f0a).
-  Then: bin/score each, reviewer, journal. Queue idea: weight decay / epochs 6 on xo-gm1-sig4-1, 2 seeds.
+  Results: con-sig3-1 0.43233 (+0.0007 vs cons-gm1-2, CI [-0.0005, +0.0019]); agg-hft2-1 0.43978 (+0.0009 vs
+  xo-gm1-sig4-1, CI [-0.0022, +0.0041], decoder AUC 0.996 but the premise is false: innovations already carry the
+  moves). Both below their +0.005 kill lines; reviewer running for both.
+- Scorer timing fix committed (human approved 2026-10-28); rev-xo-s0/s1 and agg-sig2-1 rescored, constraints ok.
+- Dispatched ~12:35: cons-ep6-1 (GPU 0, seed 2, parent xo-gm1-sig4-1) and cons-ep6-2 (GPU 1, seed 0 replicate,
+  parent rev-xo-s0): epochs 8 -> 6 on the innovation+wmse model, config-only, code 6a73f0a via env -C
+  wt/xo-gm1-sig4-1. Replaces select_next's conservative crossover cons-gm1-2 x xo (= pooled-Pearson aux, L-6 null).
+- Three event-time ideas in a row (sig-2, sig-3, hft-2) gave ~0 on top of wmse + innovations. Plateau flag at 5.
 - Scorer timing artefact found: eval/run_solution.py:52 np.ascontiguousarray on a contiguous float32 memmap is a
   view, so cold network-FS page reads land inside the timed loop (rev-xo-s0 same seqs: 70.4 cold vs 45.4 warm
   us/row). rev-xo constraint failures are this artefact. Fix (copy before timing) is a frozen-code change: ask human.

@@ -63,6 +63,11 @@ noise_std with CI, and scope/caveats. Merge or discard duplicates.
   - Counter-example (2026-10-25): cons-sig4-1 vs baseline-gru-v2-s2 (same seed, input augmentation only, L-7) has paired
     sd 0.0017. That is half the loss-change value. So the 0.003 budget is conservative, but the sd ranges over 0.0017-0.0035
     and is not predictable from the size of the change.
+  - More data points (2026-10-28):
+    - con-sig3-1 vs cons-gm1-2 has paired sd 0.0006, the lowest so far. The change was training augmentation
+      only, with the same seed and the same epoch-1 batch order.
+    - agg-hft2-1 vs xo-gm1-sig4-1 has paired sd 0.0016 (+13 input features).
+    - So the paired sd of a same-seed change ranges over 0.0006-0.0035.
 
 ### L-5: Train on the metric's row weights: |clip y|-weighted MSE (the f* = E[|y_c| y_c | x] / E[|y_c| | x] estimator) beats plain MSE by about +0.018 on the 2x128 GRU, and most of the gain survives the emulated mask
 - Run: cons-gm1-1 vs baseline-gru-v2-s2 (current best before this run). Isolated causal change: config `loss`
@@ -140,6 +145,9 @@ noise_std with CI, and scope/caveats. Merge or discard duplicates.
   - The parent's torch-exported GRU core already carries Transpose/Squeeze/Reshape nodes (6 in the profile), which
     are a cheap speed target. Untested.
   - Complements L-3: there is a fixed cost per op (this lesson) plus about 0.04 us per head output (L-3).
+  - Event-gated front-ends cost about 2x more on vault than on search, because vault's book is more active.
+    agg-hft2-1's decoder and engine run only on i0/i1 price-change rows and cost +5.7 us/row on search vs +10.5 on
+    vault (warm A/B vs the parent). Time any event-gated code on vault rows, not only on the scorer's search rows.
 
 ### L-9: The wmse loss gain (L-5) and the innovation-input gain (L-7) add up with no measurable interaction, but the innovation gain on a wmse trunk is +0.006 on average with a seed sd of 0.003, so the one-seed +0.0076 was an upper draw
 - Runs: xo-gm1-sig4-1 (seed 2) vs cons-gm1-1 and cons-sig4-1, the two single-change parents. Seed reruns
@@ -195,6 +203,77 @@ noise_std with CI, and scope/caveats. Merge or discard duplicates.
     on the 2x128 GRU at lr 1e-3, compare best-epoch values and expect the 8-epoch schedule to overfit.
 - Scope/caveats:
   - One seed. The slice effects are hypotheses, not measurements.
-  - Tested only on the raw-input wmse GRU, not on top of innovations.
+  - Tested only on the raw-input wmse GRU, not on top of innovations. Generalised across three event-time ideas in
+    L-11.
   - The constraints_ok=false (71.9 us/row) is the scorer's cold-memmap timing artefact (runs/xo-gm1-sig4-1/review.md,
     Timing note). The vault self-check read 48.5 us/row.
+
+### L-11: Event-time re-representations of the input add nothing to the 2x128 GRU. Three structurally different ideas (held event-clock state, time-compression augmentation, decoded event-time path features) all land at about +0.0006 (0.5 noise_std). The GRU already extracts the observable event structure, so further gains must come from the loss/estimator and variance side
+- Runs, each vs its own same-seed (seed 2) parent:
+  | Run | Idea | Parent | Search | Paired chain CI | Masked | Internal val |
+  |---|---|---|---|---|---|---|
+  | agg-sig2-1 | sig-2: slow GRU on i0 events, state forward-filled | wmse raw | +0.0003 | [-0.0035, +0.0040] | -0.0013 | -0.0008 |
+  | con-sig3-1 | sig-3: quiet rows thinned q ~ U(0, 0.5) | wmse + 0.1 Pearson raw | +0.0007 | [-0.0005, +0.0019] | +0.0002 | -0.00001 |
+  | agg-hft2-1 | hft-2: supervised move decoder + 13 path features | wmse + innovations, the current best | +0.0009 | [-0.0022, +0.0041] | +0.0009 | -0.0005 |
+- Isolated causal change in each run: one added event-time pathway, input or augmentation. The trunk, loss,
+  schedule and seed are unchanged.
+- Measured: mean search +0.0006 = 0.5 noise_std, with every CI covering 0. Mean masked -0.0001. All three
+  internal-val gains are <= 0, and all three kill criteria are met.
+- Two of the three targeted the train-to-vault activity shift. On internal val, the vault-activity-reweighted
+  score moved -0.0007 (sig-2) and +0.00005 (sig-3), and the top activity quintile -0.0006 / +0.0007. The activity
+  regime is not a bottleneck that event-time representations can fix.
+- Why: on the raw GRU, the step-row stream already contains every event, and the GRU learns its own clock from
+  it. On the innovation GRU, each move is already delivered linearly (L-12). What the target needs beyond that is
+  the unobservable future-price term (L-12), which no re-encoding of the past changes.
+- Rules:
+  - Do not fund further event-clock states, time warps or hand-built event-path features on this trunk without
+    a concrete argument for information the per-row stream lacks.
+  - Reasoning that a representation is better is not such an argument. The per-row innovations (L-7) worked
+    because they made a linear operation explicit on every row, not because they used event time (L-10).
+  - The measured gains so far come from the estimator and the loss: wmse +0.019 (L-5) and the innovation inputs
+    +0.006 (L-9).
+  - The remaining untested levers are on the variance side:
+    - the seed sd of a 2-model gain is 0.0033 (L-9), so a seed or snapshot ensemble of the current best is the
+      cheapest expected gain;
+    - the innovation model peaks at epoch 5-6 and then overfits (L-9, L-10), so regularisation or the schedule
+      is the next lever;
+    - between-group calibration and the 0.657 group (L-3, L-5).
+- Scope/caveats:
+  - One seed each, and the parents differ: two raw-input parents and one innovation parent.
+  - The sig-3 augmentation was weak (about 11% of rows deleted; the event share goes from 0.57 to 0.64, the vault
+    level), so a stronger time warp is untested but has no supporting trend.
+  - The sig-2 slices (+0.004 at event rows, -0.004 deep in quiet epochs, L-10) are the only sub-population signal,
+    and they cancel.
+
+### L-12: The relative book encoding does not hide move direction, and the target change on a price event is an observable quote move plus an unobservable future-price term. Label-derived features of the current move add nothing beyond first differences
+- Run: agg-hft2-1 stage-1 probes, on train folds only: fit on 500 fold-1-4 seqs, evaluated on 200 internal-val
+  seqs (runs/agg-hft2-1/logs/probe_decoder*.json, scripts/hft2_probe*.py at fad9b18). The GRU result is in L-11.
+- Isolated causal change: none (data fact). The GRU test is +13 decoded path features on the innovation GRU:
+  +0.0009 search, CI [-0.0022, +0.0041], = 0.8 noise_std.
+- Measured:
+  - sign(dk1 - dk0) on i0 price-change rows, AUC by model:
+    - logistic regression on the 52 code differences alone: 0.9963;
+    - logistic regression on [cur, prev, diff]: 0.9990;
+    - MLP: 0.9962;
+    - LightGBM: 0.9996.
+  - So direction is linearly readable, and the innovation inputs (L-7) already deliver it.
+  - dk1 - dk0 is 0 on 43% of events, +-1 on 43%, +-2 on 3% and +-4..6 on about 5%. Most events are one-sided quote
+    changes, not full shifts of both quotes.
+  - Decoded momentum vs d:
+    - corr of mom4 / mom16 with d: pooled +0.05 / +0.07, per-sequence mean about 0;
+    - corr with the 50-step future change of d: -0.03 / -0.04.
+  - The oracle momentum from true dk correlates -0.43 / -0.67 with d. That is an identity, since the sum of
+    dk1 - dk0 = -2 x the change of d. The decoded path matches the oracle (corr 0.69), so the part that tracks d
+    is the future-price term.
+- Rules:
+  - Supervised decoders of the current observable change are redundant with first differences. A label-derived
+    auxiliary is useful only if it targets the future-price component, e.g. an aux head on future-step changes.
+  - Stage-2-style pseudo-labels built from decoded past moves cannot track t.
+  - When a feature map is fitted on train labels and then fed to a model trained on the same sequences (agg-hft2-1
+    fitted its decoder on 500 of the GRU's own training seqs), fit it on disjoint folds or use OOF. Here in-sample
+    and held-out sign accuracy agreed (0.994 vs 0.995), so no harm was measurable, but the pattern leaks
+    optimism for weaker maps.
+- Scope/caveats:
+  - The probes are linear correlations. A nonlinear use of the path inside the GRU was tested only once (one
+    seed, L-11).
+  - The i1 decoder reuses the i0 weights (shared encoding, I-10). Its accuracy on i1 was not measured.

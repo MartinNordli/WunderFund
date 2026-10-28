@@ -39,20 +39,18 @@
  },
  "significant": true,
  "noise_std": 0.0011418794647257977,
- "runtime_s": 2788.2818281920627,
- "us_per_row": 70.76706369989552,
- "peak_mem": 126.96875,
+ "runtime_s": 1780.0352034767857,
+ "us_per_row": 45.177037312532775,
+ "peak_mem": 142.2734375,
  "artifact_mb": 0.8398189544677734,
- "constraints_ok": false,
- "constraint_failures": [
-  "projected runtime 2788s > 2700s"
- ],
- "parity_max_abs_diff": 1.0117888450622559e-05,
+ "constraints_ok": true,
+ "constraint_failures": [],
+ "parity_max_abs_diff": 1.1473894119262695e-05,
  "preds_sha256": {
   "search": "f1533831cef7dafffa1645441783454ae43448d93e241346cfa3450feed54b3e",
   "vault": "d3ab68143f6e30d5756cc69a92acffa52fcc9f2ceb0a8095d9f7ed5cf222d15a"
  },
- "scored_at": "2026-10-28T10:35:41",
+ "scored_at": "2026-10-28T11:30:54",
  "search_mask": "all_required_rows",
  "search_se_seq": 0.006042467789366451,
  "search_vault_mix": 0.4945211847832688,

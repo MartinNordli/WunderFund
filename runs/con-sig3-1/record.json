@@ -1,0 +1,91 @@
+{
+ "id": "con-sig3-1",
+ "parent_ids": [
+  "cons-gm1-2"
+ ],
+ "operator": "mutation",
+ "idea_id": "sig-3",
+ "strategy_arm": "contrarian",
+ "split_version": 2,
+ "hypothesis": "Thinning quiet rows (no i0/i1 price-vector or trade-group change) by q ~ U(0, 0.5) per training sequence, resampled every epoch and supervising only kept required rows with their own labels, moves the training step-clock dynamics towards the more active vault/test regime, so masked search and the vault-activity-reweighted score improve (>= +0.005), possibly at a small all-rows cost.",
+ "git_ref": "f0d54a603e690f2f814688d30c2cbb177332766c",
+ "config_hash": "fa178c18e881",
+ "seed": 2,
+ "env_image": "envs/train.sif (torch 2.7.1+cu128); inference envs/infer.sif",
+ "model_family": "rnn_gru",
+ "core_techniques": [
+  "stacked_gru",
+  "raw_features",
+  "abs_y_weighted_mse_loss",
+  "pooled_batch_weighted_pearson_loss",
+  "full_sequence_bptt",
+  "quiet_row_time_compression_augmentation"
+ ],
+ "train_time_s": 1265,
+ "search_score": 0.43233162066800634,
+ "search_t0": 0.4291876218571962,
+ "search_t1": 0.4354756194788164,
+ "search_se": 0.0122939165398575,
+ "gain_norm": 0.5992441030989389,
+ "ci_vs_parent": {
+  "cons-gm1-2": {
+   "mean": 0.0006909989958809101,
+   "lo": -0.00048244812805411653,
+   "hi": 0.0018553192236067707,
+   "sd": 0.0005956817324079337,
+   "n_boot": 2000,
+   "unit": "group"
+  }
+ },
+ "significant": false,
+ "noise_std": 0.0011418794647257977,
+ "runtime_s": 1285.0237609189935,
+ "us_per_row": 32.61331191170029,
+ "peak_mem": 141.75,
+ "artifact_mb": 0.6805791854858398,
+ "constraints_ok": true,
+ "constraint_failures": [],
+ "parity_max_abs_diff": 1.1980533599853516e-05,
+ "preds_sha256": {
+  "search": "658f9257863286bdac57e23e1f5913ffb4cc3c9b8252113e7c71f9afb4b6fee5",
+  "vault": "18b7cadf1b98c3d4290a7432c3477e2d289d1a21f87aec9b2a48271656d0393f"
+ },
+ "scored_at": "2026-10-28T11:29:16",
+ "search_mask": "all_required_rows",
+ "search_se_seq": 0.005934119179440676,
+ "search_vault_mix": 0.48936035987968796,
+ "search_by_unit": {
+  "0.12543": {
+   "score": 0.5982463042569572,
+   "t0": 0.5953488895616298,
+   "t1": 0.6011437189522848,
+   "n_seq": 114
+  },
+  "0.24133": {
+   "score": 0.5280816626196334,
+   "t0": 0.5122573722265598,
+   "t1": 0.543905953012707,
+   "n_seq": 101
+  },
+  "0.46854": {
+   "score": 0.38061318518583576,
+   "t0": 0.37812753630673984,
+   "t1": 0.3830988340649316,
+   "n_seq": 400
+  },
+  "0.65687": {
+   "score": 0.2718435584036728,
+   "t0": 0.27391335749606066,
+   "t1": 0.26977375931128494,
+   "n_seq": 455
+  }
+ },
+ "search_masked": 0.5528968839738543,
+ "reviewer_verdict": "accept_with_caveat",
+ "lesson_ids": [
+  "L-11",
+  "L-4",
+  "L-10",
+  "L-9"
+ ]
+}

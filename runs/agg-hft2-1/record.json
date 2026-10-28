@@ -1,0 +1,123 @@
+{
+ "id": "agg-hft2-1",
+ "parent_ids": [
+  "xo-gm1-sig4-1"
+ ],
+ "operator": "mutation",
+ "idea_id": "hft-2",
+ "strategy_arm": "aggressive_rewrite",
+ "hypothesis": "The relative-encoded book hides the direction of price moves; a decoder trained on target-derived move labels (dk1-dk0, dk0+dk1 on i0 price-change steps) recovers it from rows s-1 and s, and event-time momentum/bounce/vol/lead-lag/online-microprice features on the decoded path add information the GRU cannot easily build from raw codes (+0.005 on search).",
+ "git_ref": "fad9b1841b618824a51389f49a7ebf13c9cb7313",
+ "config_hash": "542ce023cd2f",
+ "seed": 2,
+ "env_image": "envs/train.sif (torch 2.7.1+cu128); inference envs/infer.sif",
+ "model_family": "rnn_gru",
+ "core_techniques": [
+  "ar1_innovation_inputs",
+  "event_bits",
+  "supervised_move_decoder",
+  "event_time_path_features",
+  "online_microprice_beta",
+  "full_sequence_bptt",
+  "stacked_gru",
+  "wmse_loss"
+ ],
+ "train_time_s": 438.2434329986572,
+ "stage1_probe": {
+  "decoder_auc_sign_heldout": 0.9962,
+  "decoder_sign_acc_heldout": 0.9947,
+  "lgb_auc_sign_heldout": 0.9996,
+  "linear_logreg_auc_diff_only": 0.9963,
+  "linear_logreg_auc_cur_prev_diff": 0.999,
+  "dec_mom4_within_seq_corr_d_mean": -0.0047,
+  "dec_mom4_within_seq_corr_d_pooled": 0.0464,
+  "dec_mom16_within_seq_corr_d_pooled": 0.0741,
+  "kill_stage1": false
+ },
+ "internal_val_best": 0.43525,
+ "internal_val_best_epoch": 7,
+ "parent_internal_val_best": 0.43575,
+ "selfcheck_us_per_row_search_seq0": 52.99,
+ "rowbyrow_us_per_row_vault_4seqs": 58.08,
+ "warm_ab_us_per_row": {
+  "search_7seqs": {
+   "this": 49.44,
+   "parent": 43.77
+  },
+  "vault_4seqs": {
+   "this": 53.74,
+   "parent": 43.27
+  }
+ },
+ "parity_max_abs_diff_vault_4seqs": 8.3e-06,
+ "artifact_dir_mb": 1.9,
+ "stage2_rls": "not attempted",
+ "search_score": 0.43978100414997934,
+ "search_t0": 0.43562896029508213,
+ "search_t1": 0.4439330480048765,
+ "search_se": 0.012316527811609137,
+ "gain_norm": 0.82996939652398,
+ "ci_vs_parent": {
+  "xo-gm1-sig4-1": {
+   "mean": 0.000899517596519114,
+   "lo": -0.002190484505950621,
+   "hi": 0.004105635347713923,
+   "sd": 0.001610625299208142,
+   "n_boot": 2000,
+   "unit": "group"
+  }
+ },
+ "significant": false,
+ "noise_std": 0.0011418794647257977,
+ "runtime_s": 2038.5714632174931,
+ "us_per_row": 51.73849021666683,
+ "peak_mem": 142.43359375,
+ "artifact_mb": 1.1904306411743164,
+ "constraints_ok": true,
+ "constraint_failures": [],
+ "parity_max_abs_diff": 9.298324584960938e-06,
+ "preds_sha256": {
+  "search": "6df706c08d57864cfc0a11ab25b33257389bc19f87c63f2f4d837685126a560e",
+  "vault": "4ad4cee2e9eca823a740a943c2f9968ee1b9497b4e8d25cbf0d96b4ebaa3ef8f"
+ },
+ "scored_at": "2026-10-28T11:29:55",
+ "search_mask": "all_required_rows",
+ "search_se_seq": 0.006061411591375983,
+ "search_vault_mix": 0.49628891746168624,
+ "search_by_unit": {
+  "0.12543": {
+   "score": 0.6135013119773916,
+   "t0": 0.6117561317242569,
+   "t1": 0.6152464922305261,
+   "n_seq": 114
+  },
+  "0.24133": {
+   "score": 0.530546750523087,
+   "t0": 0.5140608588450947,
+   "t1": 0.5470326422010794,
+   "n_seq": 101
+  },
+  "0.46854": {
+   "score": 0.39113031721430375,
+   "t0": 0.3841877950396955,
+   "t1": 0.39807283938891197,
+   "n_seq": 400
+  },
+  "0.65687": {
+   "score": 0.2813349020504542,
+   "t0": 0.28382035479254164,
+   "t1": 0.2788494493083668,
+   "n_seq": 455
+  }
+ },
+ "search_masked": 0.557500677659337,
+ "reviewer_verdict": "accept_with_caveat",
+ "lesson_ids": [
+  "L-12",
+  "L-11",
+  "L-8",
+  "L-4",
+  "L-7",
+  "L-9"
+ ]
+}
