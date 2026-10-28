@@ -29,10 +29,16 @@ def weighted_pearson_np(y, p):
     return float((w * yc * pc).sum() / den) if den > 0 else 0.0
 
 
-def loss_fn(pred, y, mask, kind):
+def loss_fn(pred, y, mask, kind, alpha=None):
+    """y (..., 2) true labels, or (..., 4) = [true | teacher] for distillation (alpha = teacher share):
+    the target becomes (1 - alpha) * clip(y) + alpha * clip(teacher); weights stay |clip(true y)|."""
+    teacher = None
+    if y.shape[-1] == 4:
+        y, teacher = y[..., :2], y[..., 2:].clamp(-CLIP, CLIP)
     fin = torch.isfinite(y)  # rows without a target (NaN) carry zero weight
     y = torch.where(fin, y, torch.zeros_like(y)).clamp(-CLIP, CLIP)
-    err = (pred - y) ** 2
+    tgt = y if teacher is None else (1 - alpha) * y + alpha * teacher
+    err = (pred - tgt) ** 2
     if kind == "mse":
         w = mask[..., None].expand_as(err).float()
     elif kind == "wmse":  # weight by |clipped y|, mirrors the metric's weights
@@ -91,7 +97,12 @@ def fit(cfg, X, y, train_idx, val_idx=None, epochs=None, log=print, device="cuda
         log({"input_constants": rec})
     opt = torch.optim.AdamW(model.parameters(), lr=cfg["lr"], weight_decay=cfg.get("weight_decay", 0.0))
     epochs = epochs or cfg["epochs"]
-    loader = BatchLoader(X, y, train_idx, cfg["batch_size"], shuffle=True, seed=cfg["seed"],
+    y_train = y
+    if cfg.get("distill"):  # [true | teacher] targets for training; validation keeps the true y
+        from .distill import target_view
+        y_train = target_view(cfg, y)
+        log({"distill": cfg["distill"]})
+    loader = BatchLoader(X, y_train, train_idx, cfg["batch_size"], shuffle=True, seed=cfg["seed"],
                          window=cfg.get("window"))
     total = epochs * len(loader)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=cfg["lr"], total_steps=total,
@@ -109,7 +120,8 @@ def fit(cfg, X, y, train_idx, val_idx=None, epochs=None, log=print, device="cuda
                 mask = mask & (torch.arange(xb.shape[1], device=device) >= cfg.get("burn_in", WARMUP))
             mask = mask[None].expand(xb.shape[0], -1)
             pred, _ = model(xb)
-            loss = loss_fn(pred, yb, mask, cfg.get("loss", "mse"))
+            loss = loss_fn(pred, yb, mask, cfg.get("loss", "mse"),
+                           alpha=cfg["distill"]["alpha"] if cfg.get("distill") else None)
             opt.zero_grad(set_to_none=True)
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), cfg.get("grad_clip", 1.0))

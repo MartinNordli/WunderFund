@@ -1,7 +1,7 @@
 """Single candidate entrypoint (protocol section 4.4).
 
   python -m src.main <stage> --config runs/<id>/config.json
-  stages: fit | predict | export | oof | all (fit+predict+export[+oof if cfg.oof]) | probe
+  stages: teacher | fit | predict | export | oof | all (fit+predict+export[+oof if cfg.oof]) | probe
 
 Outputs (run dir = directory of the config):
   ckpt/model.pt, train_meta.json, preds/search.npy, preds/vault.npy, [preds/oof.npy],
@@ -118,7 +118,7 @@ def stage_oof(cfg, run_dir, log):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("stage", choices=["fit", "predict", "export", "oof", "all", "probe"])
+    ap.add_argument("stage", choices=["teacher", "fit", "predict", "export", "oof", "all", "probe"])
     ap.add_argument("--config", required=True)
     a = ap.parse_args()
     cfg_path = Path(a.config)
@@ -128,6 +128,10 @@ def main():
     log = logger(run_dir)
     log(f"stage={a.stage} config_hash={config_hash(cfg)}")
 
+    if a.stage == "teacher":  # distillation targets (src/distill.py), run once before fit
+        from .distill import build_teacher
+        build_teacher(cfg, run_dir, log)
+        return
     if a.stage == "probe":  # quick end-to-end smoke test, no outputs written
         cfg = {**cfg, "epochs": 1, "max_train_seqs": cfg.get("probe_seqs", 64), "val_seqs": 32}
         tr = load_split("train")
