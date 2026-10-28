@@ -5,7 +5,7 @@
  ],
  "operator": "seed",
  "idea_id": "gm-1",
- "strategy_arm": "conservative",
+ "strategy_arm": "verification",
  "split_version": 2,
  "hypothesis": "Reviewer seed rerun of cons-gm1-1 (wmse loss) with seed 0, paired with the same-seed mse parent baseline-gru-v2-s0: the |clip y|-weighted MSE gain (+0.018 at seed 2) replicates across seeds.",
  "git_ref": "5e0f98ecb3caea3b4daa4ef2e49b987b4fae14cd",

@@ -79,8 +79,9 @@ noise_std with CI, and scope/caveats. Merge or discard duplicates.
   a model that can also shift its sequence level. I-16 predicted the weighting gain shrinks under the mask. On ridge
   it kept 78% under g_A (0.0125 -> 0.0098); here it keeps 91%. That is consistent with g_A, and g_B was not scored.
 - Scope/caveats:
-  - One scored seed so far. Seed reruns rev-gm1-s0/-s1 (each paired with the same-seed mse parent) are trained
-    and pending scoring. Their internal val repeats the gain: +0.0203 / +0.0204 vs mse s0 / s1.
+  - Seed reruns (scored): rev-gm1-s0 +0.0207 [+0.0150, +0.0262] and rev-gm1-s1 +0.0174 [+0.0116, +0.0229], each
+    vs the same-seed mse parent. With s2 the 3-seed mean is +0.0188, seed sd 0.0017. Internal val repeats it:
+    +0.0203 / +0.0204.
   - Default for all regression heads from now on: compare new ideas against a wmse parent, not an mse one.
   - L-2 is the same principle for distributional heads. The lattice gain in L-3 (+0.0029 n.s. vs mse) is now
     below this wmse baseline.
@@ -115,8 +116,8 @@ noise_std with CI, and scope/caveats. Merge or discard duplicates.
   - Internal val +0.011 at the best epoch, and above the parent at every epoch (+0.011 at epoch 1).
 - Against the current best: cons-gm1-1 (wmse, 0.43126) is still 0.011 higher on search and 0.012 higher on masked.
   The innovation gain was measured on an mse parent. The wmse gain (L-5) sits in the 0.657 and 0.241 groups, while
-  this gain is even across all four groups, so the two look complementary. Whether they add up is untested
-  (crossover xo-gm1-sig4-1).
+  this gain is even across all four groups, so the two look complementary. Update (2026-10-28): they add up, and on
+  a wmse trunk the innovation gain is +0.0062 as a 3-seed mean (L-9).
 - Mechanism: the +-5 clip rarely binds. Over 32 train seqs on rows 99+, the clip fraction is 0.1% for i0 p, 1.1% for
   i1 p and 0.6% on i0 price-change rows (runs/cons-sig4-1/logs/review_check.json). So e works as a rescaled difference,
   not a saturated change flag. Event rates are 18% / 10% / 33%.
@@ -139,3 +140,61 @@ noise_std with CI, and scope/caveats. Merge or discard duplicates.
   - The parent's torch-exported GRU core already carries Transpose/Squeeze/Reshape nodes (6 in the profile), which
     are a cheap speed target. Untested.
   - Complements L-3: there is a fixed cost per op (this lesson) plus about 0.04 us per head output (L-3).
+
+### L-9: The wmse loss gain (L-5) and the innovation-input gain (L-7) add up with no measurable interaction, but the innovation gain on a wmse trunk is +0.006 on average with a seed sd of 0.003, so the one-seed +0.0076 was an upper draw
+- Runs: xo-gm1-sig4-1 (seed 2) vs cons-gm1-1 and cons-sig4-1, the two single-change parents. Seed reruns
+  rev-xo-s0 vs rev-gm1-s0 and rev-xo-s1 vs rev-gm1-s1. Isolated causal change in each pair: GRU input 112 -> 227
+  (AR(1) innovations + 3 event bits, model gru_innov at 6a73f0a) on an unchanged wmse 2x128 GRU, same seed and schedule.
+- Measured:
+  - Additivity at seed 2 (common base baseline-gru-v2-s2): wmse alone +0.0185, innovations alone +0.0075, both
+    +0.0261. The interaction is +0.0000 all-rows and -0.0007 masked.
+  - Innovation gain on wmse, paired chain CI per seed: s0 +0.0025 [-0.0017, +0.0065] n.s.; s1 +0.0086
+    [+0.0054, +0.0115]; s2 +0.0076 [+0.0041, +0.0111]. The 3-seed mean is **+0.0062 = 5.4 noise_std**, with seed
+    sd 0.0033 and SE 0.0019. Masked: +0.0033 / +0.0068 / +0.0042, mean +0.0048, no CI.
+  - All 12 per-unit deltas (4 groups x 3 seeds) are positive. Internal val gains +0.0080 / +0.0105 / +0.0097 rank the
+    seeds as search does, so the weak seed 0 is a weaker model, not search noise.
+  - 3-seed stack over the mse baseline: +0.0251 (0.43679 vs 0.41167). The single gains sum to +0.0264 (3-seed wmse
+    +0.0188, 1-seed innovations-on-mse +0.0076), so the cross-seed interaction is about -0.001, inside the noise.
+  - Overfitting: with innovations the internal val peaks at epoch 5 / 6 / 5 and then falls 0.0013-0.0026 by epoch 8
+    while the train loss keeps falling. The wmse raw-GRU parents peak at 8 / 6 / 8 and fall by at most 0.0003.
+- Rules:
+  - Input-side and loss-side changes on this trunk can be planned as additive. Measure a new input change against the
+    current wmse parent, not the mse one.
+  - The seed sd of a 2-model gain here (0.0033) is about 2x the paired bootstrap sd (0.0016-0.0021, L-4). The bootstrap
+    CI covers search-sampling noise but not seed noise, so one-seed "significant" gains of under ~+0.008 can shrink by a
+    third or more. Use at least 2 seeds before treating a gain of that size as its true size.
+  - The best of n seeds is optimistic: xo-gm1-sig4-1 (0.4388) sits about 0.002 above the 3-seed mean (0.4368).
+- Scope/caveats:
+  - Only one mse + innovation model exists (seed 2), so additivity is exact only at seed 2.
+  - The 227-input model's seed sd of the search score (0.0027) is higher than the wmse raw GRU's (0.0011), but this
+    rests on 3 points each.
+  - The early peak suggests 8 epochs at lr 1e-3 overfits once innovations are added. The sig-2 event pathway also
+    peaks at epoch 5 (L-10). A regulariser or schedule change (weight_decay, dropout on e, epochs 6) is the next test.
+  - The rerun runtimes (about 70 us/row, constraints_ok=false) are a scorer timing artefact, from lazy memmap page
+    reads inside the timed loop (runs/xo-gm1-sig4-1/review.md, Timing note). The model costs about 45-47 us/row.
+
+### L-10: Change information helps the 2x128 GRU when it arrives on every row (L-7/L-9), not as an event-clock summary held between events. A forward-filled slow event-GRU state adds nothing, and any second input pathway on this trunk peaks at epoch 5 under the 8-epoch schedule
+- Run: agg-sig2-1 (idea sig-2) vs cons-gm1-1 (same seed 2, wmse, schedule). Isolated causal change: a 1x64 GRU
+  updated only on i0 price-change rows, reading [x | 76-dim integrate-and-dump of the inter-event rows], with its
+  state forward-filled into layer 1 of the unchanged 2x128 GRU (input 112 -> 176). Model gru_event at 54a5185.
+- Measured:
+  - search +0.0003 = 0.25 noise_std, paired chain CI [-0.0035, +0.0040], not significant; masked -0.0013.
+  - Internal val -0.0008 (SE 0.0025). Top activity quintile -0.0006 and vault-activity-reweighted -0.0007, both
+    on internal val. The kill is confirmed.
+  - vs the current best xo-gm1-sig4-1 (per-row innovations, +13 us/row): -0.0073 search (-6.4 noise_std),
+    -0.0055 masked, at a higher cost (+16 us/row over the parent).
+  - Cancelling slices (internal val, one seed, no CI, about 1-2 SE each): +0.0042 on rows at an i0 price change
+    (20.8% of rows) and -0.0042 on rows 100+ steps into a quiet epoch (19.2%).
+- Rules:
+  - A held (forward-filled) state that only refreshes on events is fresh at the event and stale in long quiet
+    epochs, and the fast GRU over-trusts it there. Any event-clock input needs an explicit age signal (steps since
+    the event) or a decay/gate, or should feed only the head.
+  - The premise that a regime-invariant slow clock helps most in high-activity data was not supported (q4 -0.0006).
+  - Early-epoch internal-val leads are not evidence. This model led by +0.005..0.008 at epochs 1-3, peaked at
+    epoch 5 and ended -0.0008. The innovation models also peaked at epochs 5-6 (L-9). For any added input pathway
+    on the 2x128 GRU at lr 1e-3, compare best-epoch values and expect the 8-epoch schedule to overfit.
+- Scope/caveats:
+  - One seed. The slice effects are hypotheses, not measurements.
+  - Tested only on the raw-input wmse GRU, not on top of innovations.
+  - The constraints_ok=false (71.9 us/row) is the scorer's cold-memmap timing artefact (runs/xo-gm1-sig4-1/review.md,
+    Timing note). The vault self-check read 48.5 us/row.

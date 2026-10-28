@@ -1,7 +1,11 @@
 # Progress (handoff file: fixed sections)
 
 ## Current best
-- CANDIDATE (review + seed reruns rev-xo-s0/s1 running on GPU 0): xo-gm1-sig4-1 = sig-4 code (6a73f0a,
+- xo-gm1-sig4-1 (reviewed accept_with_caveat 2026-10-28, L-9). Innovation gain on a wmse trunk over 3 seeds:
+  +0.0025 / +0.0086 / +0.0076, mean +0.0062 (seed sd 0.0033); this node is the best seed (3-seed mean 0.4368).
+  Early internal-val peak (epoch 5-6) at all seeds: regularisation is a cheap next mutation. Expected LB ~0.652
+  (< 0.66): not submitted. Seed ensembling is over the time budget until the L-8 speed work is done.
+  Old resume note: xo-gm1-sig4-1 = sig-4 code (6a73f0a,
   innovation inputs + event bits) with wmse loss. Search 0.43883 (+0.0076 vs cons-gm1-1, CI [+0.0041,
   +0.0111]), masked 0.5566, 45.7 us/row, 0.84 MB. Gains are additive. GPU 1: agg-sig2-1 (sig-2 on cons-gm1-1).
   RESUME (session hit its usage limit 2026-10-25): check runs/xo-gm1-sig4-1/review.md and record.json
@@ -23,6 +27,17 @@
   ratio seen so far), or when the comparison is needed. xo-gm1-sig4-1 (expected ~0.654) is not submitted.
 
 ## Running
+- 2026-10-28 session (Slurm 25812517, 2 x H100 free). Scored: rev-xo-s0 0.43373 (+0.0025 vs rev-gm1-s0, CI
+  [-0.0017, +0.0065]), rev-xo-s1 0.43781 (+0.0086, CI [+0.0054, +0.0115]), agg-sig2-1 0.43154 (~+0.0003 vs
+  cons-gm1-1, CI [-0.0035, +0.0040]): sig-2 KILLED (event +0.004 / quiet-stretch -0.004 cancel; reviewer running).
+  Seed reruns rev-gm1-s0/s1, rev-xo-s0/s1 relabelled strategy_arm "verification" (they skewed the arm stats).
+- Dispatched 2026-10-28 ~11:50 (select_next logged): GPU 0 con-sig3-1 = contrarian sig-3 (quiet-row time
+  compression augmentation) on cons-gm1-2 (f7b3921); GPU 1 agg-hft2-1 = aggressive_rewrite hft-2 (move decoder
+  + decoded-path features, CPU decoder probe first, AUC < 0.70 kills) on xo-gm1-sig4-1 (6a73f0a).
+  Then: bin/score each, reviewer, journal. Queue idea: weight decay / epochs 6 on xo-gm1-sig4-1, 2 seeds.
+- Scorer timing artefact found: eval/run_solution.py:52 np.ascontiguousarray on a contiguous float32 memmap is a
+  view, so cold network-FS page reads land inside the timed loop (rev-xo-s0 same seqs: 70.4 cold vs 45.4 warm
+  us/row). rev-xo constraint failures are this artefact. Fix (copy before timing) is a frozen-code change: ask human.
 - split_v2 rebuild done by the human (2026-10-25 10:16; train 9537, search 1070, 0 NaN), committed 7dfb353.
   Loop scripts now count only records with split_version == data/dev/meta.json (v1 baselines tagged 1).
 - Wave 1 (2026-10-25): implementer on GPU 0 runs cons-gm1-1 (wmse) then cons-gm1-2 (wmse + 0.1 pooled

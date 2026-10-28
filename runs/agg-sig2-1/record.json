@@ -1,0 +1,109 @@
+{
+ "id": "agg-sig2-1",
+ "parent_ids": [
+  "cons-gm1-1"
+ ],
+ "operator": "mutation",
+ "idea_id": "sig-2",
+ "strategy_arm": "aggressive_rewrite",
+ "split_version": 2,
+ "hypothesis": "A slow 1x64 GRU that updates only on i0 price-change events (the target's own clock, I-9) and reads an integrate-and-dump summary of the inter-event rows (epoch length, i1/i0/i1-trade counts, mean i0 trade volume, a2/a3 change, i0 book-volume flow, last and mean volume delta), forward-filled into layer 1 of the parent's 2x128 step-clock GRU, makes the slow memory's horizon independent of the activity regime and gains >= 0.005 on all-rows and masked search, or >= 0.01 in the top activity quintile / vault-activity-reweighted score.",
+ "git_ref": "54a51858e51c61dee88f5f65d6335c8fb190eaf9",
+ "config_hash": "c57e326bc8bb",
+ "seed": 2,
+ "env_image": "envs/train.sif (torch 2.7.1+cu128); inference envs/infer.sif",
+ "model_family": "rnn_gru",
+ "core_techniques": [
+  "stacked_gru",
+  "raw_features",
+  "event_clock_slow_gru",
+  "integrate_and_dump_features",
+  "forward_fill_scatter",
+  "abs_y_weighted_mse_loss",
+  "full_sequence_bptt"
+ ],
+ "train_time_s": 484.2,
+ "best_epoch": 5,
+ "selfcheck_us_per_row": 48.49,
+ "internal_val": {
+  "note": "256 fold-0 train seqs, train labels, all rows >= 99; NOT search",
+  "child": 0.4253,
+  "parent_cons_gm1_1": 0.4261,
+  "diff": -0.0008,
+  "boot_se_seq": 0.00254,
+  "top_activity_quintile_diff": -0.00059,
+  "vault_activity_reweighted_diff": -0.00072
+ },
+ "kill_criterion_verdict": "killed: all-rows +0.0003 and masked -0.0013 on search (< +0.005); top activity quintile -0.0006 and vault-activity-reweighted -0.0007 on internal val (< +0.01)",
+ "created_at": 1792933871.0,
+ "reviewer_verdict": "accept_with_caveat",
+ "lesson_ids": [
+  "L-10",
+  "L-9",
+  "L-7",
+  "L-4",
+  "L-8"
+ ],
+ "provenance_note": "Trained, predicted and exported on 2026-10-25 by the original implementer (gpu 1, config_hash c57e326bc8bb); that agent was cut off by a usage limit before committing or writing record/writeup. Completed on 2026-10-28 by a second implementer WITHOUT retraining: the code was verified as the producer of ckpt/ and submission/ (all src/ mtimes precede the 14:02:46 'all' launch; submission/solution.py is byte-identical to src/solution_event.py; the internal-val re-prediction from ckpt/model.pt reproduces the best-epoch val_wp 0.42530) and committed as git_ref. created_at is the export time of submission/. Only scripts/explore/sig2_val_breakdown.py was edited afterwards (CPU device, vault-activity reweight).",
+ "search_score": 0.4315441029082708,
+ "search_t0": 0.42896903049044066,
+ "search_t1": 0.4341191753261009,
+ "search_se": 0.012269355001303973,
+ "gain_norm": 0.2484644850946181,
+ "ci_vs_parent": {
+  "cons-gm1-1": {
+   "mean": 0.0003162720179680983,
+   "lo": -0.0035051329431751766,
+   "hi": 0.004045536516424302,
+   "sd": 0.0019418596247814802,
+   "n_boot": 2000,
+   "unit": "group"
+  }
+ },
+ "significant": false,
+ "noise_std": 0.0011418794647257977,
+ "runtime_s": 2833.4647040821146,
+ "us_per_row": 71.91385225160047,
+ "peak_mem": 130.1171875,
+ "artifact_mb": 0.9407825469970703,
+ "constraints_ok": false,
+ "constraint_failures": [
+  "projected runtime 2833s > 2700s"
+ ],
+ "parity_max_abs_diff": 1.2040138244628906e-05,
+ "preds_sha256": {
+  "search": "29c19a53c287672746ecb688fb3bdc608293739f189ef0e56d7ff80ffcd6589c",
+  "vault": "1fe4b1294d43869929ac2345a83f12d089f163b86c78e4127a786f4e2802c77a"
+ },
+ "scored_at": "2026-10-28T10:46:34",
+ "search_mask": "all_required_rows",
+ "search_se_seq": 0.005975571260778873,
+ "search_vault_mix": 0.48831431267517733,
+ "search_by_unit": {
+  "0.12543": {
+   "score": 0.5989543840762351,
+   "t0": 0.5946059640668975,
+   "t1": 0.6033028040855728,
+   "n_seq": 114
+  },
+  "0.24133": {
+   "score": 0.5240121774646821,
+   "t0": 0.510506046933193,
+   "t1": 0.5375183079961712,
+   "n_seq": 101
+  },
+  "0.46854": {
+   "score": 0.3801353168073134,
+   "t0": 0.3777953397208415,
+   "t1": 0.3824752938937853,
+   "n_seq": 400
+  },
+  "0.65687": {
+   "score": 0.2729490667419172,
+   "t0": 0.27534410858434205,
+   "t1": 0.27055402489949243,
+   "n_seq": 455
+  }
+ },
+ "search_masked": 0.5511456245831812
+}

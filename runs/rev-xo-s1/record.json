@@ -1,0 +1,91 @@
+{
+ "id": "rev-xo-s1",
+ "parent_ids": [
+  "rev-gm1-s1"
+ ],
+ "operator": "seed",
+ "idea_id": "gm-1+sig-4",
+ "strategy_arm": "verification",
+ "split_version": 2,
+ "hypothesis": "Reviewer seed rerun of xo-gm1-sig4-1 (wmse loss + AR(1) innovation inputs + 3 event bits) with seed 1, paired with the same-seed wmse model rev-gm1-s1: the innovation-input gain on a wmse trunk (+0.0076 at seed 2) replicates across seeds.",
+ "git_ref": "6a73f0acb82e2a5dc1011eeef2d1eb4b6c2afd0f",
+ "seed": 1,
+ "env_image": "envs/train.sif (torch 2.7.1+cu128); inference envs/infer.sif",
+ "model_family": "rnn_gru",
+ "core_techniques": [
+  "ar1_innovation_inputs",
+  "event_bits",
+  "full_sequence_bptt",
+  "raw_features",
+  "stacked_gru",
+  "wmse_loss"
+ ],
+ "provenance_note": "Launched by the reviewer on GPU 0. No wt/rev-xo-s1 worktree exists, and main src/ lacks gru_innov, so the container command chdirs into wt/xo-gm1-sig4-1 (clean, HEAD 6a73f0a) with 'env -C' before 'python -m src.main'; the code run is exactly 6a73f0a src/. Config = runs/xo-gm1-sig4-1/config.json with only the seed changed.",
+ "created_at": 1792933165,
+ "search_score": 0.43780825455735395,
+ "search_t0": 0.43295560645812414,
+ "search_t1": 0.44266090265658375,
+ "search_se": 0.01220077057828299,
+ "gain_norm": 7.472124195339437,
+ "ci_vs_parent": {
+  "rev-gm1-s1": {
+   "mean": 0.00856812568306838,
+   "lo": 0.005370040234402523,
+   "hi": 0.01152023670654537,
+   "sd": 0.001585398805790846,
+   "n_boot": 2000,
+   "unit": "group"
+  }
+ },
+ "significant": true,
+ "noise_std": 0.0011418794647257977,
+ "runtime_s": 2788.2818281920627,
+ "us_per_row": 70.76706369989552,
+ "peak_mem": 126.96875,
+ "artifact_mb": 0.8398189544677734,
+ "constraints_ok": false,
+ "constraint_failures": [
+  "projected runtime 2788s > 2700s"
+ ],
+ "parity_max_abs_diff": 1.0117888450622559e-05,
+ "preds_sha256": {
+  "search": "f1533831cef7dafffa1645441783454ae43448d93e241346cfa3450feed54b3e",
+  "vault": "d3ab68143f6e30d5756cc69a92acffa52fcc9f2ceb0a8095d9f7ed5cf222d15a"
+ },
+ "scored_at": "2026-10-28T10:35:41",
+ "search_mask": "all_required_rows",
+ "search_se_seq": 0.006042467789366451,
+ "search_vault_mix": 0.4945211847832688,
+ "search_by_unit": {
+  "0.12543": {
+   "score": 0.611416069318936,
+   "t0": 0.6075777007534479,
+   "t1": 0.6152544378844241,
+   "n_seq": 114
+  },
+  "0.24133": {
+   "score": 0.5265086227537787,
+   "t0": 0.5061392142237506,
+   "t1": 0.546878031283807,
+   "n_seq": 101
+  },
+  "0.46854": {
+   "score": 0.3854241530037278,
+   "t0": 0.3791798893829522,
+   "t1": 0.3916684166245034,
+   "n_seq": 400
+  },
+  "0.65687": {
+   "score": 0.2822232491778248,
+   "t0": 0.28393895691095833,
+   "t1": 0.28050754144469126,
+   "n_seq": 455
+  }
+ },
+ "search_masked": 0.5583080203262175,
+ "reviewer_verdict": "accept_with_caveat",
+ "lesson_ids": [
+  "L-9"
+ ],
+ "reviewer_note": "Verification seed rerun of xo-gm1-sig4-1 (reviewer); not a deployment candidate. Audit clean (code 6a73f0a, seed-only config change). constraints_ok=false is a scorer timing artefact (lazy memmap page reads inside the timed loop, eval/run_solution.py:52); same solution.py and graph as rev-xo-s0, which re-timed warm at ~45-47 us/row (runs/tools/timing_revxo0_*.json); s1 itself not re-timed. See runs/xo-gm1-sig4-1/review.md."
+}

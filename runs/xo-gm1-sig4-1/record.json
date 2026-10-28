@@ -50,18 +50,18 @@
  },
  "significant": true,
  "noise_std": 0.0011418794647257977,
- "runtime_s": 1799.749888056249,
- "us_per_row": 45.677463423635345,
- "peak_mem": 126.81640625,
+ "runtime_s": 1962.8294333404626,
+ "us_per_row": 49.81651435082313,
+ "peak_mem": 127.546875,
  "artifact_mb": 0.8396434783935547,
  "constraints_ok": true,
  "constraint_failures": [],
- "parity_max_abs_diff": 7.927417755126953e-06,
+ "parity_max_abs_diff": 8.13603401184082e-06,
  "preds_sha256": {
   "search": "b9ca7db813c9506c5e678d4fd703e2468f69b42d11e0bda8848fcba08a66109e",
   "vault": "c2603bbe80ed0d2421e1d4d036b6c4ea63b10939a08b9eb89799faded25a42fe"
  },
- "scored_at": "2026-10-25T12:56:54",
+ "scored_at": "2026-10-28T10:38:22",
  "search_mask": "all_required_rows",
  "search_se_seq": 0.005824838603167187,
  "search_vault_mix": 0.4951984687308969,
@@ -91,5 +91,13 @@
    "n_seq": 455
   }
  },
- "search_masked": 0.5566437256302735
+ "search_masked": 0.5566437256302735,
+ "reviewer_verdict": "accept_with_caveat",
+ "lesson_ids": [
+  "L-9",
+  "L-4",
+  "L-5",
+  "L-7",
+  "L-8"
+ ]
 }
