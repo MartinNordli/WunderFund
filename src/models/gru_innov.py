@@ -16,6 +16,7 @@ from torch import nn
 
 from ..features import E_CLIP, EVENT_GROUPS, fit_ar1
 from .gru import StackedGRU
+from .jlat import JointLatticeAux
 
 NF = 112
 
@@ -23,7 +24,7 @@ NF = 112
 class InnovGRU(nn.Module):
     family = "rnn_gru"
 
-    def __init__(self, hidden=128, layers=2):
+    def __init__(self, hidden=128, layers=2, jlat_lambda=0.0):
         super().__init__()
         self.hidden, self.layers = hidden, layers
         self.register_buffer("phi", torch.zeros(NF))
@@ -31,6 +32,10 @@ class InnovGRU(nn.Module):
         self.register_buffer("inv_sigma", torch.ones(NF))
         n_in = 2 * NF + len(EVENT_GROUPS)
         self.gru = StackedGRU(n_in=n_in, hidden=hidden, layers=layers)
+        # d-1 training-only aux head, built after the trunk so the trunk init matches the parent's
+        self.aux_lambda = float(jlat_lambda)
+        if self.aux_lambda > 0:
+            self.aux = JointLatticeAux(hidden)
 
     def fit_constants(self, X, idx, seed=0):
         k = fit_ar1(X, idx, seed=seed)
@@ -56,14 +61,17 @@ class InnovGRU(nn.Module):
                 for a, b in EVENT_GROUPS]
         return torch.cat([x, e, *bits], -1), prev_seq, seen_seq
 
-    def forward(self, x, state=None):
+    def forward(self, x, state=None, return_hidden=False):
         if state is None:
             state = self.init_state(x.shape[0], x.device)
         L = self.layers
         h, prev, seen = state[:L], state[L], state[L + 1]
         inp, prev_seq, seen_seq = self.features(x, prev, seen)
-        pred, new_h = self.gru(inp, h)
-        return pred, [*new_h, x[:, -1:], torch.ones_like(seen)]
+        out = self.gru(inp, h, return_hidden=return_hidden)
+        new_state = [*out[1], x[:, -1:], torch.ones_like(seen)]
+        if return_hidden:
+            return out[0], new_state, out[2]
+        return out[0], new_state
 
 
 class StepWrapper(nn.Module):
@@ -100,4 +108,5 @@ class StepWrapper(nn.Module):
 
 
 def build(cfg):
-    return InnovGRU(hidden=cfg.get("hidden", 128), layers=cfg.get("layers", 2))
+    return InnovGRU(hidden=cfg.get("hidden", 128), layers=cfg.get("layers", 2),
+                    jlat_lambda=cfg.get("jlat_lambda", 0.0))

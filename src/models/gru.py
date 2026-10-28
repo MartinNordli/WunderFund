@@ -26,14 +26,16 @@ class StackedGRU(nn.Module):
     def init_state(self, batch, device):
         return [torch.zeros(1, batch, self.hidden, device=device) for _ in range(self.layers)]
 
-    def forward(self, x, state=None):
-        """x: (B, T, F). Returns (pred (B, T, 2), new_state list)."""
+    def forward(self, x, state=None, return_hidden=False):
+        """x: (B, T, F). Returns (pred (B, T, 2), new_state list) [+ last-layer states (B, T, H)]."""
         if state is None:
             state = self.init_state(x.shape[0], x.device)
         new = []
         for blk, h in zip(self.blocks, state):
             x, h = blk(x, h)
             new.append(h)
+        if return_hidden:
+            return self.reg_head(x), new, x
         return self.reg_head(x), new
 
 
