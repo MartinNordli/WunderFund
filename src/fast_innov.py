@@ -4,7 +4,9 @@ The torch export carries Transpose/Squeeze nodes around every GRU. With seq_len 
 layer-l Y_h output ([1, 1, H]) is already a valid [seq, batch, H] input for layer l+1, so those nodes
 go. The event-bit input columns are remapped from EVENT_GROUPS (any order) to the contiguous cells
 between their sorted boundaries, with zero weights for cells that are no group, so the solution
-computes all bits with one not_equal + one logical_or.reduceat.
+computes all bits with one not_equal + one logical_or.reduceat. pack() puts several such cores
+(seed ensembles sharing the input constants) into one graph with a mean head, so the front-end and
+the ORT call overhead are paid once per row.
 """
 import numpy as np
 import onnx
@@ -19,8 +21,9 @@ def event_cells(groups):
     return cells
 
 
-def leanify(path, nf, groups):
-    """Rewrite model.onnx at `path` in place; returns the constants the fast solution needs."""
+def read_core(path, nf, groups):
+    """Torch-exported gru_innov core -> (layers [(W, R, B, attrs)], Wh, bh, ir_version), with the
+    first-layer event-bit columns remapped to event_cells(groups)."""
     m = onnx.load(path)
     init = {t.name: numpy_helper.to_array(t) for t in m.graph.initializer}
     grus = [n for n in m.graph.node if n.op_type == "GRU"]
@@ -34,31 +37,92 @@ def leanify(path, nf, groups):
     cols = [W0[..., 2 * nf + groups.index(c):2 * nf + groups.index(c) + 1] if c in groups else zero
             for c in cells]
     W0 = np.concatenate([W0[..., :2 * nf], *cols], -1).astype(np.float32)
-
-    inits, nodes, x = [], [], "features"
-    for i, g in enumerate(grus):
-        W = W0 if i == 0 else init[g.input[1]]
-        for k, arr in zip("WRB", (W, init[g.input[2]], init[g.input[3]])):
-            inits.append(numpy_helper.from_array(arr, f"{k}{i}"))
-        node = helper.make_node("GRU", [x, f"W{i}", f"R{i}", f"B{i}", "", f"hidden_{i}"],
-                                ["", f"next_hidden_{i}"], name=f"gru{i}")
-        node.attribute.extend(g.attribute)
-        nodes.append(node)
-        x = f"next_hidden_{i}"
+    layers = [(W0 if i == 0 else init[g.input[1]], init[g.input[2]], init[g.input[3]], list(g.attribute))
+              for i, g in enumerate(grus)]
     bias = next(i for i in add.input if i in init)
-    inits += [numpy_helper.from_array(init[mm.input[1]], "Wh"), numpy_helper.from_array(init[bias], "bh")]
-    nodes += [helper.make_node("MatMul", [x, "Wh"], ["mm"], name="head_mm"),
-              helper.make_node("Add", ["mm", "bh"], ["prediction"], name="head_add")]
+    return layers, init[mm.input[1]], init[bias], m.ir_version
 
+
+def build_graph(cores, n_in, ir_version=8):
+    """One graph running every core on the shared `features` input; prediction = mean of the heads,
+    folded into one MatMul over the concatenated last hidden states. States are hidden_0..hidden_{n-1}
+    in core-major order."""
     f32 = TensorProto.FLOAT
-    H = [init[g.input[2]].shape[-1] for g in grus]
-    n_out = init[mm.input[1]].shape[-1]
-    ins = [helper.make_tensor_value_info("features", f32, [1, 1, 2 * nf + len(cells)])]
-    ins += [helper.make_tensor_value_info(f"hidden_{i}", f32, [1, 1, h]) for i, h in enumerate(H)]
-    outs = [helper.make_tensor_value_info("prediction", f32, [1, 1, n_out])]
-    outs += [helper.make_tensor_value_info(f"next_hidden_{i}", f32, [1, 1, h]) for i, h in enumerate(H)]
+    inits, nodes, ins, outs, last = [], [], [], [], []
+    j = 0
+    for c, (layers, _, _, _) in enumerate(cores):
+        x = "features"
+        for W, R, B, attrs in layers:
+            for k, arr in zip("WRB", (W, R, B)):
+                inits.append(numpy_helper.from_array(np.asarray(arr, np.float32), f"{k}{j}"))
+            node = helper.make_node("GRU", [x, f"W{j}", f"R{j}", f"B{j}", "", f"hidden_{j}"],
+                                    ["", f"next_hidden_{j}"], name=f"gru{j}")
+            node.attribute.extend(attrs)
+            nodes.append(node)
+            h = R.shape[-1]
+            ins.append(helper.make_tensor_value_info(f"hidden_{j}", f32, [1, 1, h]))
+            outs.append(helper.make_tensor_value_info(f"next_hidden_{j}", f32, [1, 1, h]))
+            x = f"next_hidden_{j}"
+            j += 1
+        last.append(x)
+    Wh = np.concatenate([c[1] for c in cores], 0) / len(cores)
+    bh = np.mean([c[2] for c in cores], 0)
+    inits += [numpy_helper.from_array(Wh.astype(np.float32), "Wh"), numpy_helper.from_array(bh.astype(np.float32), "bh")]
+    if len(last) > 1:
+        nodes.append(helper.make_node("Concat", last, ["hcat"], axis=-1, name="head_cat"))
+        last = ["hcat"]
+    nodes += [helper.make_node("MatMul", [last[0], "Wh"], ["mm"], name="head_mm"),
+              helper.make_node("Add", ["mm", "bh"], ["prediction"], name="head_add")]
+    ins.insert(0, helper.make_tensor_value_info("features", f32, [1, 1, n_in]))
+    outs.insert(0, helper.make_tensor_value_info("prediction", f32, [1, 1, Wh.shape[-1]]))
     graph = helper.make_graph(nodes, "gru_innov_lean", ins, outs, inits)
-    out = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 17)], ir_version=m.ir_version)
+    out = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 17)], ir_version=ir_version)
     onnx.checker.check_model(out)
-    onnx.save(out, path)
+    return out
+
+
+def pack(srcs, dst, nf, groups):
+    """Lean core of one or more torch-exported gru_innov models (same input constants) at dst;
+    returns the constants the fast solution needs."""
+    cells = event_cells([tuple(g) for g in groups])
+    cores = [read_core(p, nf, groups) for p in srcs]
+    onnx.save(build_graph(cores, 2 * nf + len(cells), cores[0][3]), dst)
     return {"event_span": [cells[0][0], cells[-1][1]], "group_starts": [a - cells[0][0] for a, _ in cells]}
+
+
+def leanify(path, nf, groups):
+    """Rewrite model.onnx at `path` in place; returns the constants the fast solution needs."""
+    return pack([path], path, nf, groups)
+
+
+def main():
+    """Seed-ensemble submission + averaged preds from finished gru_innov runs (same input constants):
+    python -m src.fast_innov --out runs/<id> runs/<a> runs/<b> ..."""
+    import argparse
+    import json
+    import shutil
+    from pathlib import Path
+    from .models.gru_innov import EVENT_GROUPS, NF
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", required=True)
+    ap.add_argument("runs", nargs="+")
+    a = ap.parse_args()
+    runs, out = [Path(r) for r in a.runs], Path(a.out)
+    consts = [json.loads((r / "submission" / "input_constants.json").read_text()) for r in runs]
+    assert all(c == consts[0] for c in consts), "input constants differ: the cores cannot share a front-end"
+    sub = out / "submission"
+    sub.mkdir(parents=True, exist_ok=True)
+    k = consts[0]
+    k.update(pack([str(r / "submission" / "model.onnx") for r in runs], str(sub / "model.onnx"), NF,
+                  list(EVENT_GROUPS)))
+    (sub / "input_constants.json").write_text(json.dumps(k))
+    shutil.copy(Path(__file__).with_name("solution_innov_fast.py"), sub / "solution.py")
+    (out / "preds").mkdir(exist_ok=True)
+    for split in ("search", "vault"):
+        p = np.mean([np.load(r / "preds" / f"{split}.npy") for r in runs], 0).astype(np.float32)
+        np.save(out / "preds" / f"{split}.npy", p)
+    print("packed", len(runs), "cores ->", sub)
+
+
+if __name__ == "__main__":
+    main()
