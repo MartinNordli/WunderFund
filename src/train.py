@@ -80,7 +80,8 @@ def fit(cfg, X, y, train_idx, val_idx=None, epochs=None, log=print, device="cuda
     mod = models.get(cfg["model"])
     model = mod.build(cfg).to(device)
     if hasattr(model, "fit_constants"):  # causal input constants, fitted on the training sequences only
-        k = model.fit_constants(X, train_idx)
+        kw = {"Y": y, "log": log} if getattr(model, "needs_labels", False) else {}  # hft-2 decoder (train labels)
+        k = model.fit_constants(X, train_idx, **kw)
         log({"input_constants": {"n_seqs": k["n_seqs"], "n_pairs": k["n_pairs"]}})
     opt = torch.optim.AdamW(model.parameters(), lr=cfg["lr"], weight_decay=cfg.get("weight_decay", 0.0))
     epochs = epochs or cfg["epochs"]
