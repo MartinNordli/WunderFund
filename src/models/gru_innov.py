@@ -18,14 +18,18 @@ from ..features import E_CLIP, EVENT_GROUPS, fit_ar1
 from .gru import StackedGRU
 
 NF = 112
+I1_VOL = (74, 96)  # i1_v0..i1_v21 (data/dev/meta.json feature order)
 
 
 class InnovGRU(nn.Module):
     family = "rnn_gru"
 
-    def __init__(self, hidden=128, layers=2):
+    def __init__(self, hidden=128, layers=2, aug=None):
         super().__init__()
         self.hidden, self.layers = hidden, layers
+        # adj-3 training-only input masking (speckle + column dropout); None/zeros = off.
+        self.aug = aug or {}
+        self._gen = None
         self.register_buffer("phi", torch.zeros(NF))
         self.register_buffer("c", torch.zeros(NF))
         self.register_buffer("inv_sigma", torch.ones(NF))
@@ -62,8 +66,37 @@ class InnovGRU(nn.Module):
         L = self.layers
         h, prev, seen = state[:L], state[L], state[L + 1]
         inp, prev_seq, seen_seq = self.features(x, prev, seen)
+        if self.training and any(self.aug.get(k, 0) > 0 for k in ("speckle_p", "col_drop_p", "i1vol_drop_p")):
+            inp = self.mask_inputs(inp)
         pred, new_h = self.gru(inp, h)
         return pred, [*new_h, x[:, -1:], torch.ones_like(seen)]
+
+
+    def mask_inputs(self, inp):
+        """adj-3, training only: zero x/e elements (never the event bits), applied after the
+        innovations were computed from the clean x. Per element/row with p = speckle_p; per sequence
+        (batch row; window=None means one whole sequence) per column with p = col_drop_p; and the
+        i1-volume x+e block as a unit per sequence with p = i1vol_drop_p. No rescaling (0 = the
+        normal-scale mean of x and 'no innovation' for e). Uses its own generator so the global RNG
+        (and hence everything else) is unchanged."""
+        B, T, _ = inp.shape
+        dev = inp.device
+        if self._gen is None or self._gen.device != dev:
+            self._gen = torch.Generator(device=dev)
+            self._gen.manual_seed(int(self.aug.get("seed", 0)) + 7919)
+        g, a = self._gen, self.aug
+        keep = torch.ones(B, T, 2 * NF, device=dev, dtype=torch.bool)
+        if a.get("speckle_p", 0) > 0:
+            keep &= torch.rand(B, T, 2 * NF, device=dev, generator=g) >= a["speckle_p"]
+        col = torch.ones(B, 1, 2 * NF, device=dev, dtype=torch.bool)
+        if a.get("col_drop_p", 0) > 0:
+            col &= torch.rand(B, 1, 2 * NF, device=dev, generator=g) >= a["col_drop_p"]
+        if a.get("i1vol_drop_p", 0) > 0:
+            blk = torch.rand(B, 1, 1, device=dev, generator=g) >= a["i1vol_drop_p"]
+            for off in (0, NF):
+                col[..., off + I1_VOL[0]:off + I1_VOL[1]] &= blk
+        keep &= col
+        return torch.cat([inp[..., :2 * NF] * keep.to(inp.dtype), inp[..., 2 * NF:]], -1)
 
 
 class StepWrapper(nn.Module):
@@ -100,4 +133,7 @@ class StepWrapper(nn.Module):
 
 
 def build(cfg):
-    return InnovGRU(hidden=cfg.get("hidden", 128), layers=cfg.get("layers", 2))
+    aug = {k: cfg[k] for k in ("speckle_p", "col_drop_p", "i1vol_drop_p") if cfg.get(k)}
+    if aug:
+        aug["seed"] = cfg.get("seed", 0)
+    return InnovGRU(hidden=cfg.get("hidden", 128), layers=cfg.get("layers", 2), aug=aug)
