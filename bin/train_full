@@ -1,0 +1,52 @@
+#!/bin/bash
+# Full-data training launcher (human approved 2026-10-28): train on train + search + valid labels for an
+# LB probe or a final submission. Same container isolation as bin/launch, plus two label files mounted
+# read-only. Everything else in SECURE_DIR (sealed/, raw data) stays unmounted.
+#
+# Usage: bin/train_full <run_id> <gpu: 0|1>
+#   run_id must start with "full-" and have its own worktree wt/<run_id>.
+#   The command is fixed: python -m src.main all --config runs/<run_id>/config.json
+#   Env inside: as bin/launch, plus WF_LABELS=/wf_labels (search_y.npy, vault_y.npy).
+# Models trained this way have in-sample search/vault scores: never use them for selection.
+set -euo pipefail
+unset $(env | grep -oE '^(APPTAINER|SINGULARITY)[A-Z_]*' || true) 2>/dev/null || true
+
+REPO=/cluster/home/martnal/WunderFund
+SECURE=$(sed -n 's/^SECURE=//p' "$REPO/bin/score")
+die() { echo "train_full: $*" >&2; exit 2; }
+
+[ $# -eq 2 ] || die "usage: bin/train_full <run_id> <gpu:0|1>"
+RUN_ID=$1; GPU=$2
+[[ $RUN_ID =~ ^full-[a-z0-9_.-]{1,58}$ ]] || die "run_id must match full-<name>, got '$RUN_ID'"
+[[ $GPU =~ ^(0|1)$ ]] || die "gpu must be 0 or 1"
+[ -n "$SECURE" ] && [ -d "$SECURE/labels" ] || die "cannot resolve the label directory from bin/score"
+SIF=$REPO/envs/train.sif
+
+RUN_DIR=$REPO/runs/$RUN_ID
+WT=$REPO/wt/$RUN_ID
+CACHE=$REPO/cache
+inside() { local r; r=$(realpath -e "$1") && [[ $r == "$2"/* ]]; }
+[ -d "$WT" ] || die "wt/$RUN_ID missing: full-data runs need their own worktree"
+[ -f "$RUN_DIR/config.json" ] || die "runs/$RUN_ID/config.json missing"
+inside "$RUN_DIR" "$REPO/runs" || die "runs/$RUN_ID resolves outside runs/"
+inside "$WT" "$REPO/wt" || die "wt/$RUN_ID resolves outside wt/"
+inside "$CACHE" "$REPO" || die "cache resolves outside repo"
+for p in "$REPO/data" "$REPO/data/dev"; do [ ! -L "$p" ] || die "$p must not be a symlink"; done
+for f in search_y.npy vault_y.npy; do [ -f "$SECURE/labels/$f" ] || die "missing label file $f"; done
+
+BINDS=(--bind "$REPO:$REPO:ro" --bind "$RUN_DIR:$RUN_DIR" --bind "$CACHE:$CACHE" --bind "$WT:$WT"
+       --bind "$SECURE/labels/search_y.npy:/wf_labels/search_y.npy:ro"
+       --bind "$SECURE/labels/vault_y.npy:/wf_labels/vault_y.npy:ro")
+CMD=(python -m src.main all --config "$RUN_DIR/config.json")
+
+WORKDIR=/tmp/wf_launch/$RUN_ID.$$
+mkdir -p "$WORKDIR" "$RUN_DIR/logs"
+trap 'rm -rf "$WORKDIR"' EXIT
+printf '%s gpu=%s image=train cwd=%s cmd=%q full_labels=search,vault\n' "$(date -Is)" "$GPU" "$WT" "${CMD[*]}" \
+  >> "$RUN_DIR/logs/launch.log"
+exec > >(tee -a "$RUN_DIR/logs/stdout.log") 2>&1
+
+exec apptainer exec --containall --no-mount bind-paths --net --network none \
+  --workdir "$WORKDIR" --nv "${BINDS[@]}" --pwd "$WT" \
+  --env "CUDA_VISIBLE_DEVICES=$GPU,WF_REPO=$REPO,WF_DATA=$REPO/data/dev,WF_RUN_ID=$RUN_ID,WF_RUN_DIR=$RUN_DIR,WF_CACHE=$CACHE,WF_WORKTREE=$WT,WF_LABELS=/wf_labels,PYTHONDONTWRITEBYTECODE=1,HF_HOME=$CACHE/hf,HF_HUB_OFFLINE=1,MPLCONFIGDIR=/tmp" \
+  "$SIF" "${CMD[@]}"

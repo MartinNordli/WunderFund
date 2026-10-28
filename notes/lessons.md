@@ -178,6 +178,8 @@ noise_std with CI, and scope/caveats. Merge or discard duplicates.
     rests on 3 points each.
   - The early peak suggests 8 epochs at lr 1e-3 overfits once innovations are added. The sig-2 event pathway also
     peaks at epoch 5 (L-10). A regulariser or schedule change (weight_decay, dropout on e, epochs 6) is the next test.
+    Update (2026-10-28): 6 epochs matches the 8-epoch best checkpoint within noise and trains 23% faster (L-13). So the
+    early peak costs training time, not score.
   - The rerun runtimes (about 70 us/row, constraints_ok=false) are a scorer timing artefact, from lazy memmap page
     reads inside the timed loop (runs/xo-gm1-sig4-1/review.md, Timing note). The model costs about 45-47 us/row.
 
@@ -277,3 +279,34 @@ noise_std with CI, and scope/caveats. Merge or discard duplicates.
   - The probes are linear correlations. A nonlinear use of the path inside the GRU was tested only once (one
     seed, L-11).
   - The i1 decoder reuses the i0 weights (shared encoding, I-10). Its accuracy on i1 was not measured.
+
+### L-13: On the wmse + innovation GRU, a 6-epoch OneCycle run (annealed final checkpoint) matches the 8-epoch run's early-stopped best epoch within noise at 77% of the training time. The epoch-5 peak (L-9) wastes compute, not score, so use 6 epochs as the default for this trunk
+- Runs: cons-ep6-1 (seed 2) vs xo-gm1-sig4-1, and cons-ep6-2 (seed 0) vs rev-xo-s0. Isolated causal change: config
+  `epochs` 8 -> 6. Code is 6a73f0a in both arms, with the same seed and data order, so the OneCycle LR curve is the only
+  difference.
+- Measured:
+  - Search: s2 -0.0001, CI [-0.0015, +0.0013], n.s.; s0 +0.0035, CI [+0.0013, +0.0062], significant. 2-seed mean
+    **+0.0017 = 1.5 noise_std**. The 2-model seed sd here is 0.0033 (L-9), so the SE of the mean is about 0.0023:
+    within noise.
+  - Masked: +0.0000 / +0.0006.
+  - Per unit: mixed signs, none consistent across both seeds.
+  - Internal val at the best epoch: +0.0002 / +0.0000. This does not echo the seed-0 search gain. In L-9, internal
+    val ranked seeds the same way as search, so the s0 gain is most likely seed or search-sampling luck.
+  - Paired sd of a same-seed schedule change: 0.0007 / 0.0013. This is at the low end of L-4's range.
+  - Train time: fit_s 415 -> 320 s. Inference and artifact are identical.
+- Mechanism: the 6-epoch val curve rises to the last epoch at both seeds (ep 5 -> 6: +0.0005 / +0.0007). The
+  annealed final checkpoint therefore reaches the same level as the 8-epoch mid-LR epoch-5 pick. That removes the
+  dependence on best-epoch selection over 256 internal-val seqs, but adds no measurable skill.
+- Rules:
+  - Within noise, prefer the faster one (protocol section 6). Use 6 epochs for new gru_innov children and for seed or
+    snapshot ensemble members (L-11 variance side). Compare new children against same-schedule parents.
+  - A "significant" one-seed CI on a schedule tweak is not evidence on its own (L-9). Here one seed gave +0.0035
+    (significant) and the other -0.0001.
+- Scope/caveats:
+  - Only 2 seeds (s1 untested at 6 epochs). Its 8-epoch run peaked at epoch 6 (val 0.43748), the highest
+    internal val so far.
+  - The search seed gap |s2 - s0| is 0.0015 at 6 epochs vs 0.0051 at 8. On internal val it is 0.0009 vs 0.0007, so
+    there is no evidence that the shorter schedule reduces seed spread.
+  - Tested on the innovation trunk only. On the raw wmse GRU (peak at epoch 8, L-9) 6 epochs is untested and likely
+    worse.
+  - 5 epochs and lower peak LR were not tested.

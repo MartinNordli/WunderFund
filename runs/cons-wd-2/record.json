@@ -1,0 +1,84 @@
+{
+ "split_version": 2,
+ "git_ref": "6a73f0acb82e2a5dc1011eeef2d1eb4b6c2afd0f",
+ "env_image": "envs/train.sif (torch 2.7.1+cu128); inference envs/infer.sif",
+ "model_family": "rnn_gru",
+ "core_techniques": [
+  "ar1_innovation_inputs",
+  "event_bits",
+  "full_sequence_bptt",
+  "raw_features",
+  "stacked_gru",
+  "wmse_loss"
+ ],
+ "id": "cons-wd-2",
+ "parent_ids": [
+  "rev-xo-s0"
+ ],
+ "operator": "mutation",
+ "idea_id": "L-9-early-peak",
+ "strategy_arm": "verification",
+ "seed": 0,
+ "hypothesis": "The innovation+wmse GRU overfits after epoch 5-6 (internal val drops 0.0013-0.0026 while train loss falls; L-9, L-10). AdamW weight decay 0.1 (from 0) on the 8-epoch schedule regularises the 227-input pathway, so the best checkpoint improves: expected +0.002..+0.005 on search vs the same-seed model.",
+ "provenance_note": "Config-only mutation run by the orchestrator (no implementer). Code = 6a73f0a src/ via env -C wt/xo-gm1-sig4-1 (clean worktree). Config = runs/rev-xo-s0/config.json with weight_decay 0.0 -> 0.1; seed 0 replicate of cons-wd-1 (verification). Second variant of the early-peak fix after cons-ep6-1/2 (epochs 6).",
+ "created_at": 1793187570,
+ "search_score": 0.43419210659377816,
+ "search_t0": 0.4311786820006069,
+ "search_t1": 0.4372055311869494,
+ "search_se": 0.012511247584496472,
+ "gain_norm": 0.4009949841315404,
+ "ci_vs_parent": {
+  "rev-xo-s0": {
+   "mean": 0.00045714441704538237,
+   "lo": 5.4389640550388255e-05,
+   "hi": 0.0009487151872821086,
+   "sd": 0.00022737538083132257,
+   "n_boot": 2000,
+   "unit": "group"
+  }
+ },
+ "significant": false,
+ "noise_std": 0.0011418794647257977,
+ "runtime_s": 1821.4601643746716,
+ "us_per_row": 46.228452888317406,
+ "peak_mem": 142.0859375,
+ "artifact_mb": 0.840144157409668,
+ "constraints_ok": true,
+ "constraint_failures": [],
+ "parity_max_abs_diff": 1.2636184692382812e-05,
+ "preds_sha256": {
+  "search": "48ec3c19c8bca2dbbeeaaf8e261912d3d57fc730e3f46eb17775d845e9402bb3",
+  "vault": "8fad32d50e724358d002a89a51b1e14aec227755fa05fe9e30fb24fb138ead8d"
+ },
+ "scored_at": "2026-10-28T11:48:34",
+ "search_mask": "all_required_rows",
+ "search_se_seq": 0.00621342079374091,
+ "search_vault_mix": 0.49179849364888084,
+ "search_by_unit": {
+  "0.12543": {
+   "score": 0.6084299462797078,
+   "t0": 0.6032822657898564,
+   "t1": 0.6135776267695593,
+   "n_seq": 114
+  },
+  "0.24133": {
+   "score": 0.5279455267698006,
+   "t0": 0.5122851724419917,
+   "t1": 0.5436058810976094,
+   "n_seq": 101
+  },
+  "0.46854": {
+   "score": 0.38149961036051094,
+   "t0": 0.37840949582915606,
+   "t1": 0.3845897248918658,
+   "n_seq": 400
+  },
+  "0.65687": {
+   "score": 0.27730984599121117,
+   "t0": 0.2792641702092775,
+   "t1": 0.2753555217731448,
+   "n_seq": 455
+  }
+ },
+ "search_masked": 0.5560783484300942
+}

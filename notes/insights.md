@@ -14,7 +14,7 @@ over the last 100/1000 steps]. Set A (500 fold-0 sequences, all required rows) i
 - Unless stated, "WP" is the global score S on set A for `lgb_w` (0.366, sequence-bootstrap SE 0.009).
 
 Ask-human items: I-11 (search split leaks through temporal adjacency), I-17 (adopting an emulated search mask; using the
-mask emulator g in training). I-7 is answered by I-13 to I-16 (second pass, 2026-10-25, scripts 20-28, which read
+mask emulator g in training), I-21 (fitting input constants, or anything else, on vault features). I-7 is answered by I-13 to I-16 (second pass, 2026-10-25, scripts 20-28, which read
 data/dev/vault_mask.npy under decision D4: analysis and search-mask definition only).
 
 ---
@@ -279,3 +279,92 @@ internal validation set, `src.main.split_indices`). They were re-predicted out-o
   - Search sequences are train-period, so the conditional P(scored | x) learned on the vault period is applied out of period.
   - The Bernoulli draw adds about 0.001 of draw noise to absolute scores (I-15 sd over 5 draws: 0.0007), and none to paired comparisons on the frozen draw.
   - If the test mask is not vault-like, the masked search score would mislead. Keep all-rows search as the primary criterion.
+
+---
+Third pass (2026-10-28): why the innovation gain (cons-gm1-1 -> xo-gm1-sig4-1) transferred weakly to the public LB.
+Scripts 30-33. Features and stored predictions for search/vault; labels only for train (the 256 internal-val sequences =
+first 256 of fold 0, which no run trained on but every run used for its best-epoch choice). Arrays:
+runs/anomaly/innov_shift_acc.npz (per-sequence accumulators), runs/anomaly/val_preds_12.npy (12 models x 256 val seqs,
+CPU re-prediction, parity vs stored vault preds <= 1e-5, all-rows val WP equals each train_meta best val_wp), and
+runs/anomaly/innov_adv.txt (row-level train-vs-vault booster). Results: runs/anomaly/innov_shift.json and val_gain_reweight.json.
+
+### I-18: The innovation inputs are moderately shifted on vault, but less than the raw inputs. The shift is mostly "more events of the same size"; only i1 volume innovations are genuinely larger
+- evidence: 31_innov_shift_report.py (train sample 600 seqs, all 1070 search, all 1873 vault; constants of runs/xo-gm1-sig4-1/submission/input_constants.json).
+  - Row-level train-vs-vault classifier AUC (sequence-split halves): raw x 0.928, innovations e 0.896, 3 bits + activity 0.636, all 0.928. In the joint model e carries 9.7% of the gain; the top features are raw i1_v18, the activity count, i1_v13, i1_v17, a3.
+  - Event bits, train / search / vault: i0 price change 0.203 / 0.227 / 0.293, i1 price change 0.101 / 0.096 / 0.128, i0 trade change 0.328 / 0.349 / 0.382.
+  - i0 price innovations: std 1.04 / 1.13 / 1.20 (e.g. i0_p0), but the rms on change rows is the same (2.24 train vs 2.21 vault). The larger std is the higher change rate.
+  - i1 volume innovations: std ratio vault/train 1.41 (group mean; i1_v16 1.50, i1_v18 1.49), rms on change rows 1.00 -> 1.33 (i1_v18), clip share at +-5 0.78% -> 1.89% (2.4x). These are the most shifted e columns (KS 0.22 for i1_v18, against KS 0.27 for raw i1_v18).
+  - Rows with >= 1 clipped innovation: 18.4% train, 18.3% search, 26.3% vault; clipped columns per row 0.67 / 0.66 / 1.04.
+  - Lag-1 autocorrelation of e (group means) is unchanged: i0_p -0.239 vs -0.241, i1_p -0.198 vs -0.194, i1_v -0.159 vs -0.200.
+  - Search matches train on every e statistic (KS train-search 0.012-0.032 by group).
+  - Mechanical side note: on unchanged rows e_j = ((1-phi_j) x_j - c_j)/sigma_j, a rescaled level (gain 3.3 for i0 prices). It carries only 4-5% of the e energy for prices, so the e pathway does not double the raw level shift.
+- confidence: high
+- possible use: the innovation pathway is not more out of distribution than the raw pathway that every model already uses. If anything needs vault-scale robustness, it is the i1 volume block (raw and innovation).
+- rule status: allowed (features only)
+- transfer risk: the test period is unknown; vault is the only shifted-period sample.
+
+### I-19: xo-gm1-sig4-1's vault predictions do not extrapolate. They diverge from cons-gm1-1 slightly less on vault than on search, and half of the divergence is seed noise in both
+- evidence: 31_innov_shift_report.py (Gram matrices of 12 models' stored predictions, required rows, mean over t0/t1).
+  - corr(xo, cons-gm1-1): search 0.940, vault 0.947. sd(delta)/sd(parent): 0.349 vs 0.328. Prediction sd ratio 1.007 vs 0.995. Same pattern at seeds 0 and 1 (0.937 / 0.943, 0.938 / 0.943) and for innovations on the mse trunk (0.949 / 0.953).
+  - Reference deltas: seed-to-seed (rev-gm1-s0 vs cons-gm1-1) sd 0.225 search / 0.213 vault; wmse loss change 0.781 / 0.785.
+  - Cross-seed consistency of the innovation delta (corr of (xo_s - gm1_s) between seeds): 0.44-0.49 on search and 0.46-0.47 on vault. For the wmse delta it is 0.89-0.90 and 0.91-0.92. So about half of each innovation model's change is model-specific (seed) and half is systematic, identically on both splits.
+  - Where the divergence lives: largest in the 0.469 unit group (0.424 search / 0.449 vault) and in the least active third of sequences (0.378 / 0.428). Smallest on officially scored vault rows (0.214, vs 0.352 on unscored vault rows; seed delta 0.139 vs 0.229) and on g_A-weighted search rows (0.284). Rows with 8+ clipped innovations diverge no more than rows with none (0.36 vs 0.32-0.35).
+  - |e_j| vs squared delta: the strongest row correlations are i1 volume innovations, 0.08-0.09 on search and 0.10-0.12 on vault. That is the only place where vault is mildly worse.
+- confidence: high
+- possible use: "vault prediction divergence vs search divergence" is a cheap label-free extrapolation check. Here it is negative: the weak LB transfer is not explained by the model behaving erratically on vault-period inputs.
+- rule status: allowed (stored predictions only)
+- transfer risk: low for the finding. The check cannot detect a pathway that is smooth but wrong on the new period.
+
+### I-20: The innovation gain shrinks under mask-like weighting more than the wmse gain does (0.5-0.8x vs 0.6-1.0x). The scorer's masked diagnostic already forecast weak transfer, and LB noise covers the rest
+- caveat on where: on val the gain is larger on quiet rows (activity < 50: 1.49x, but SE 0.007) and shrinks under the vault unit mix (0.82x). On search, though, the per-unit innovation gains are largest in the 0.125 group (+0.015 vs +0.006-0.010). So the row type is not pinned down. Only the mask-weighted shrinkage replicates on both.
+- evidence: 33_val_gain_reweight.py (256 internal-val seqs, train labels, paired gains, sequence-bootstrap SE in brackets; "mean3" = mean over seeds 0/1/2).
+
+  | weighting (row ESS) | innovation gain, mean3 | innovation, seed 2 | wmse gain, mean3 | inn ratio to all | wmse ratio |
+  |---|---|---|---|---|---|
+  | all rows (1.00) | +0.0094 (0.0018) | +0.0097 | +0.0202 (0.0022) | 1.00 | 1.00 |
+  | vault unit mix (0.83) | +0.0077 | +0.0070 | +0.0195 | 0.82 | 0.97 |
+  | vault unit x activity (0.72) | +0.0078 | +0.0070 | +0.0206 | 0.83 | 1.02 |
+  | soft g_A (0.31) | +0.0077 | +0.0070 | +0.0156 | 0.82 | 0.77 |
+  | g_A x scored-row unit mix (0.18) | +0.0062 (0.0015) | +0.0050 | +0.0162 | 0.66 | 0.80 |
+  | soft g_B (0.22) | +0.0048 (0.0011) | +0.0043 | +0.0127 | 0.51 | 0.63 |
+  | row density ratio vault/train (0.12) | +0.0116 (0.0029) | +0.0110 | +0.0213 | 1.23 | 1.05 |
+  | activity < 50 changes / 1000 steps (0.19) | +0.0140 (0.0069) | +0.0136 | +0.0174 | 1.49 | 0.86 |
+  | activity >= 200 (0.36) | +0.0086 | +0.0081 | +0.0225 | 0.91 | 1.11 |
+  | >= 1 clipped innovation (0.18) | +0.0073 | +0.0084 | +0.0148 | 0.78 | 0.73 |
+
+  - Under every vault- or mask-like weighting except the noisy density ratio, the innovation gain shrinks more than the wmse gain (relative ratio 0.81-0.85). The density-ratio weight has 12% ESS and does not resolve anything.
+  - The scorer's own emulated-mask diagnostic already showed the same: innovations masked/all = +0.0042/+0.0076 = 0.55 at seed 2 and 0.77 as the 3-seed mean, against 0.91 for wmse (+0.0168/+0.0185).
+  - Expected public-LB gain of xo vs cons-gm1-1: seed-2 search +0.0076 x 0.55-0.66 = +0.004-0.005, or +0.003-0.004 starting from the selection-bias-corrected 3-seed mean +0.0062. Observed: +0.0012.
+  - LB noise proxy: the paired SE of the innovation difference under soft g_A at 256 seqs, scaled by sqrt(n): 0.0014 / 0.0010 / 0.0007 for 493 / 985 / 1970 public sequences. The chain correlation (x2.2, D2) and a binary 9.5% mask instead of soft weights (ESS 0.095 vs 0.31) push it up to roughly **0.002-0.004** for a public LB of a quarter to half of test. The shortfall (~0.003) is about 1 LB SE. The wmse step (+0.015) was 4-7 LB SE and is the only informative LB comparison so far.
+- confidence: medium. 256 sequences, internal val also chose each model's best epoch (the innovation models peak early, so their val gain is the most optimistic), and the LB noise is a proxy.
+- possible use:
+  - Read search gains through the masked/all ratio. A gain that shrinks under the emulated mask while the parent's gains do not (here 0.55-0.77 vs 0.91) should be expected at 0.5-0.8x on the LB.
+  - Treat public-LB differences under ~0.005 between related models as noise (about 1-2 SE). Do not estimate a transfer ratio from one such pair; "0.15-0.3x" is not a measured ratio.
+  - The existing scorer diagnostics (search_masked, search_by_unit) were enough to forecast this. No new label-free diagnostic beat them: the row-level density-ratio reweighting is too noisy, and the unit-mix reweight shrank the gain on val (0.82x) but not on search (search_vault_mix +0.0072, 0.95x).
+- rule status: allowed (train labels, features, D4 emulator for analysis only)
+- transfer risk: medium. If the test mask or period is not vault-like, the all-rows ratio applies instead.
+
+### I-21: [ask human] Refitting the innovation constants on train + vault features would mainly rescale the i1 volume innovations; little is expected from it, and it would spend vault independence
+- evidence: 31_innov_shift_report.py. Vault/train e std ratio by group: i1_v 1.41, i0_v 1.21, i0_p 1.17, i1_p 1.09, i0_dv 0.87, dp groups 0.98-0.99, a 0.99. The i0 price per-change size is unchanged (I-18). Vault is 16% of the train+vault sequences, so pooled sigmas would move by at most about 1.06x for i1_v and less elsewhere. The model shows no extrapolation on vault (I-19).
+- confidence: medium
+- possible use: (a) The expected gain is small. The innovation pathway is not the bottleneck for the shifted period. (b) For a final train+valid retrain, refit the constants on the same rows the model trains on, so inputs and weights stay consistent.
+- rule status: ask human.
+  - Competition rules allow training on valid, features included.
+  - D4 limits the vault *mask* to analysis and search-mask definition ("never as a training target or for fitting on vault rows"). Whether unsupervised constants fitted on vault *features* count as "fitting on vault rows" is unclear.
+  - Under protocol, any statistic fitted on vault rows makes the sealed vault score transductive, so it is no longer clean for final selection.
+  - Do it only together with the human's train+valid retrain decision, after final selection on the sealed vault.
+- transfer risk: the test period may differ from both train and vault. Pooled constants hedge, vault-only constants do not.
+
+### I-22: Selection implications. The all-rows search score is the right significance test, but it overstates LB gains that live in quiet or large-unit rows. Retraining on train+valid is the only lever that adds shifted-period data
+- evidence: I-6, I-15, I-16, I-20 and the two LB points (submissions.md).
+  - wmse: all-rows +0.0185, masked +0.0168 (0.91x), LB +0.0151 (~0.8-1.0x).
+  - innovations: all-rows +0.0076, masked +0.0042 (0.55x), LB +0.0012, within about 1 LB SE of the 0.55x forecast.
+- confidence: medium (two LB points)
+- possible use:
+  - (c) Keep all-rows search plus the paired chain CI as the significance gate (lowest noise). As the expected size on LB/test, use the masked search gain, and use the more conservative of the two when an LB submission must clear a threshold (e.g. the >= 0.66 rule).
+  - (c) Flag candidates with masked/all < 0.7 as "train-period-weighted".
+  - (c) Do not let single LB deltas under ~0.005 move beliefs.
+  - (b) Retraining on train+valid adds 1873 sequences from the only labelled shifted-period sample. Vault is more active (i0 price change 29% vs 20%) and has more small-unit sequences (21/19/23/37% vs 13/12/32/43%). That is the row type where the current gains transfer best and where the masked metric puts weight.
+  - (b) Once retrained on valid, the vault can no longer select. Freeze the recipe (epochs, best-epoch rule) on train-only runs first. The innovation models peak at epoch 5-6, so a fixed epoch count is needed without internal val.
+- rule status: (c) allowed. (b) is allowed by the competition rules ("Retraining for final submissions may include the valid sequences"); the human decides, as already pending.
+- transfer risk: the private LB uses a separate hidden dataset. Its period and mask are unknown.

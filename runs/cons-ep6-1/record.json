@@ -1,0 +1,90 @@
+{
+ "split_version": 2,
+ "git_ref": "6a73f0acb82e2a5dc1011eeef2d1eb4b6c2afd0f",
+ "env_image": "envs/train.sif (torch 2.7.1+cu128); inference envs/infer.sif",
+ "model_family": "rnn_gru",
+ "core_techniques": [
+  "ar1_innovation_inputs",
+  "event_bits",
+  "full_sequence_bptt",
+  "raw_features",
+  "stacked_gru",
+  "wmse_loss"
+ ],
+ "id": "cons-ep6-1",
+ "parent_ids": [
+  "xo-gm1-sig4-1"
+ ],
+ "operator": "mutation",
+ "idea_id": "L-9-early-peak",
+ "strategy_arm": "conservative",
+ "seed": 2,
+ "hypothesis": "All added-input wmse models peak on internal val at epoch 5-6 of the 8-epoch OneCycle schedule (L-9, L-10). Shortening the schedule to 6 epochs anneals the LR while the model is at its peak, giving a better minimum than the mid-schedule epoch-5 checkpoint: expected +0.002..+0.005 on search vs the same-seed 8-epoch model, and ~25% less training time.",
+ "provenance_note": "Config-only mutation run by the orchestrator (no implementer). Code = 6a73f0a src/ via env -C wt/xo-gm1-sig4-1 (clean worktree), as for rev-xo-s*. Config = runs/xo-gm1-sig4-1/config.json with epochs 8 -> 6. select_next (2026-10-28 12:31) chose conservative crossover cons-gm1-2 x xo-gm1-sig4-1; replaced by this lesson-backed mutation because that crossover only adds the pooled-Pearson aux, which L-6 found null.",
+ "created_at": 1793187133,
+ "search_score": 0.4387389776450291,
+ "search_t0": 0.4350007855545929,
+ "search_t1": 0.4424771697354654,
+ "search_se": 0.01218155745818316,
+ "gain_norm": -0.08258445625981294,
+ "ci_vs_parent": {
+  "xo-gm1-sig4-1": {
+   "mean": -9.100843687154555e-05,
+   "lo": -0.001530272980171149,
+   "hi": 0.0013133167747409271,
+   "sd": 0.0007212032649666957,
+   "n_boot": 2000,
+   "unit": "group"
+  }
+ },
+ "significant": false,
+ "noise_std": 0.0011418794647257977,
+ "runtime_s": 1796.4345040287587,
+ "us_per_row": 45.59325294976588,
+ "peak_mem": 142.1171875,
+ "artifact_mb": 0.8392505645751953,
+ "constraints_ok": true,
+ "constraint_failures": [],
+ "parity_max_abs_diff": 1.2442469596862793e-05,
+ "preds_sha256": {
+  "search": "93b9da7c2c40835f4d1d8e38a1b8e613bb00e3f35f378f77c1aff5f2a81fc8e9",
+  "vault": "5af57607fcf1dc6e493333483bc0f3651d9792e212daffa3a4e94820b1ea8bd0"
+ },
+ "scored_at": "2026-10-28T11:38:18",
+ "search_mask": "all_required_rows",
+ "search_se_seq": 0.005881409200068619,
+ "search_vault_mix": 0.4951451307673983,
+ "search_by_unit": {
+  "0.12543": {
+   "score": 0.6062008964848336,
+   "t0": 0.604971207773406,
+   "t1": 0.6074305851962611,
+   "n_seq": 114
+  },
+  "0.24133": {
+   "score": 0.5337793874945564,
+   "t0": 0.5143791764044462,
+   "t1": 0.5531795985846666,
+   "n_seq": 101
+  },
+  "0.46854": {
+   "score": 0.3888913672336747,
+   "t0": 0.38426563743218967,
+   "t1": 0.39351709703515964,
+   "n_seq": 400
+  },
+  "0.65687": {
+   "score": 0.2810455299512107,
+   "t0": 0.2840716247694795,
+   "t1": 0.2780194351329419,
+   "n_seq": 455
+  }
+ },
+ "search_masked": 0.5566447938729429,
+ "reviewer_verdict": "accept_with_caveat",
+ "lesson_ids": [
+  "L-13",
+  "L-9",
+  "L-4"
+ ]
+}

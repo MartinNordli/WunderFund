@@ -42,6 +42,25 @@
   parent rev-xo-s0): epochs 8 -> 6 on the innovation+wmse model, config-only, code 6a73f0a via env -C
   wt/xo-gm1-sig4-1. Replaces select_next's conservative crossover cons-gm1-2 x xo (= pooled-Pearson aux, L-6 null).
 - Three event-time ideas in a row (sig-2, sig-3, hft-2) gave ~0 on top of wmse + innovations. Plateau flag at 5.
+- cons-ep6-1/2 (epochs 6): -0.0001 / +0.0035 vs same-seed 8-epoch, equal within noise, 23% faster training;
+  reviewed accept_with_caveat, L-13: 6 epochs is the default for gru_innov children and ensemble members.
+  Best stays xo-gm1-sig4-1 (agg-hft2-1's 0.43978 is +0.0009 n.s., killed and slower: never prefer it as parent).
+- cons-wd-1/2 (weight_decay 0.1, 8 epochs): -0.0001 / +0.0005 vs same-seed parents: null. Review pending.
+- APPROVED 2026-10-28: train + search + valid LB probe. Human chose a new launcher bin/train_full (written,
+  uncommitted, needs the human's review + chmod +x; mounts only labels/search_y.npy and vault_y.npy ro, run ids
+  full-*, fixed command). Run full-xo-1 (xo-gm1-sig4-1 code, epochs 6, seed 2, "full_labels"), implementer
+  adding the code path in wt/full-xo-1 (smoke test with dummy labels). Then the human runs
+  `bin/train_full full-xo-1 0`, I bin/score it (packaging/timing only; its search/vault scores are in-sample),
+  and the human submits. split_version "full" keeps it out of the loop.
+  DONE 13:12: trained (624 s, best epoch 5, internal val 0.4388 vs 0.4360 for cons-ep6-1), bin/score ok (47 us/row,
+  parity 1.2e-5). Zip ready; waiting for the human's LB submission.
+- Anomaly-hunter (I-18..I-22): innovations are not OOD on vault (more events, same size; only i1 volume
+  innovations 1.4x). Weak LB transfer = smaller gain on mask-like rows (masked/all 0.55-0.77) + LB noise (~1 SE).
+  Selection rule I-22: chain CI on search as the gate, masked gain as the expected LB size, flag masked/all < 0.7,
+  ignore single LB deltas < ~0.005.
+- LB 2026-10-28: xo-gm1-sig4-1 = 0.64717 (human submitted), only +0.0012 over cons-gm1-1 (search +0.0076,
+  masked +0.0042). Search-to-LB transfer dropped from ~1x (wmse) to ~0.15-0.3x (innovations). Per protocol a
+  drop in that correlation goes to anomaly-hunter.
 - Scorer timing artefact found: eval/run_solution.py:52 np.ascontiguousarray on a contiguous float32 memmap is a
   view, so cold network-FS page reads land inside the timed loop (rev-xo-s0 same seqs: 70.4 cold vs 45.4 warm
   us/row). rev-xo constraint failures are this artefact. Fix (copy before timing) is a frozen-code change: ask human.
