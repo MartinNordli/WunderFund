@@ -1,0 +1,89 @@
+{
+ "split_version": 2,
+ "env_image": "envs/train.sif (torch 2.7.1+cu128); inference envs/infer.sif",
+ "model_family": "rnn_gru",
+ "id": "ens-pair96-1",
+ "parent_ids": [
+  "pair96-s2",
+  "pair96-s0"
+ ],
+ "operator": "ensemble",
+ "idea_id": "b-pair96",
+ "strategy_arm": "ensemble",
+ "git_ref": "970f1680044f144b34f6cc1c1972f3d5a56f7bd7",
+ "config_hash": null,
+ "seed": null,
+ "train_time_s": 0,
+ "created_at": 1793201546.4213824,
+ "core_techniques": [
+  "ar1_innovation_inputs",
+  "event_bits",
+  "full_sequence_bptt",
+  "raw_features",
+  "stacked_gru",
+  "wmse_loss",
+  "seed_ensemble"
+ ],
+ "hypothesis": "Two 2x96 gru_innov seeds packed in one lean graph beat one 2x128 seed (cons-ep6-1) by >= +0.003 masked at <= 45 us/row local.",
+ "provenance_note": "No training: preds = float32 mean of pair96-s2 and pair96-s0; packed by python -m src.fast_innov.",
+ "search_score": 0.43856666708522696,
+ "search_t0": 0.43522763129062497,
+ "search_t1": 0.441905702879829,
+ "search_se": 0.01203590017941596,
+ "gain_norm": 3.845745518687296,
+ "ci_vs_parent": {
+  "pair96-s2": {
+   "mean": 0.004392993621600658,
+   "lo": 0.0030662534937379556,
+   "hi": 0.0057520492589954115,
+   "sd": 0.0006730751234315819,
+   "n_boot": 2000,
+   "unit": "group"
+  },
+  "pair96-s0": null
+ },
+ "significant": true,
+ "noise_std": 0.0011418794647257977,
+ "runtime_s": 2314.8980421462093,
+ "us_per_row": 41.96538724936545,
+ "peak_mem": 141.609375,
+ "artifact_mb": 1.0631790161132812,
+ "constraints_ok": true,
+ "constraint_failures": [],
+ "parity_max_abs_diff": 1.1086463928222656e-05,
+ "preds_sha256": {
+  "search": "28fadd51e0c1ad87649f0ce425289b54f5db9f948574fca3f5d25b4535539ffa",
+  "vault": "636a1260828adadf2d7e4ea87d7a3ef800d304e47a08511d165da99fa699b3e0"
+ },
+ "scored_at": "2026-10-28T15:32:40",
+ "search_mask": "all_required_rows",
+ "search_se_seq": 0.005864958061174955,
+ "search_vault_mix": 0.4949151881101067,
+ "search_by_unit": {
+  "0.12543": {
+   "score": 0.608475133767107,
+   "t0": 0.605534292554702,
+   "t1": 0.611415974979512,
+   "n_seq": 114
+  },
+  "0.24133": {
+   "score": 0.5285095677573665,
+   "t0": 0.51197796330502,
+   "t1": 0.5450411722097129,
+   "n_seq": 101
+  },
+  "0.46854": {
+   "score": 0.387433319036793,
+   "t0": 0.38327390016519575,
+   "t1": 0.3915927379083903,
+   "n_seq": 400
+  },
+  "0.65687": {
+   "score": 0.28251546985208476,
+   "t0": 0.28573568788505915,
+   "t1": 0.2792952518191104,
+   "n_seq": 455
+  }
+ },
+ "search_masked": 0.5580675355536775
+}

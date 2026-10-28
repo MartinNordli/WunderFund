@@ -65,6 +65,54 @@
   below the ~0.005 readable delta (I-22): full-data training is suggestive, not established. Best LB so far.
   CORRECTION: platform wall times (human) give a factor of ~1.3, not 2.15; the full-xo-1 timeout was a platform
   outlier (L-14 correction). PLATFORM_FACTOR 1.4 (budget ~49 us/row local) approved and set the same day. Remaining cost: ORT core 21 us, front-end 5 us, loop 1.3 us (runs/speed-1/micro.py).
+- 2026-10-28 ~15:30 (human: run jobs without asking). ens-xo3-1 = packed mean of xo-gm1-sig4-1 + rev-xo-s0 +
+  rev-xo-s1 (no training, python -m src.fast_innov, exp/speed-1 acdd9be): search 0.44246 (+0.0036 vs best seed, CI
+  [+0.0015, +0.0055]; +0.0087 / +0.0046 vs s0 / s1), masked 0.5608 (+0.0042, masked/all > 1: transfers like wmse).
+  NOT deployable: 140 us/row, 7757 s projected. Speed menu (runs/speed-1/menu.py, ORT core only, random weights):
+  2x128 20.8, 2 cores 2x128 56.6, 3 cores 120.7, 2x160 29.5, 2x192 45.9, 2x256 114, 3x128 29.5, 2 cores 2x96 31.6,
+  2x96 16.9 us/row. Cost jumps once weights pass ~1.3 MB (L2 = 2 MB/core here); the platform factor 1.3 was
+  measured on <= 0.9 MB models, so large models carry extra platform risk.
+- Dispatched ~15:55 (select_next: conservative mutation, plateau flag set, 6 since a significant gain): GPU 0
+  cons-distill-1 = distil the 3-seed ensemble into one 2x128 student (target 0.5 y + 0.5 teacher, in-sample teacher on
+  train; kill < +0.002 vs cons-ep6-1). GPU 1 tuned-h160-1 = hidden 160 (plateau fork, tuned_specialist; kill < +0.003
+  vs cons-ep6-1 or > 45 us/row). Both from exp/speed-1 acdd9be, seed 2, 6 epochs.
+- cons-distill-1 scored: search 0.43873 vs cons-ep6-1 0.43874, CI [-0.0009, +0.0009] -> KILLED (internal val +0.0017,
+  shrinking each epoch; in-sample teacher suspected). Reviewer running. 31.8 us/row.
+- Ideation round 2 running (plateau): brief notes/retrieval/2026-10-28-brief.md; lenses grandmaster, error
+  analysis, adjacent field (BCI/speech), denial pass.
+- Timing probes (runs/speed-1/menu2.py, ORT core only): low-rank input r=64 makes 2x160 23.6 us and 2x192 30.3 us
+  (plain 29.5 / 45.9); int8 LSTM 2x256 43.5 (fp32 157) but depends on VNNI (ours has it; platform unknown);
+  bidirectional packing of two 2x96 members 33.1 (no gain over 31.6 separate).
+- CPU probe (runs/probe-affine/affine.py): per-unit-group affine recalibration, cross-fitted on halves of the 256
+  internal-val seqs, HURTS every wmse model: cons-ep6-1 -0.0016, xo-gm1-sig4-1 -0.0011, rev-xo-s0 -0.0012,
+  cons-gm1-1 -0.0015. wmse already calibrates per group; I-3's +0.003 was on mse references. Kills d-2 (its own CPU
+  gate) and brief D2 / gm-5's group-affine part on the wmse trunk.
+- Dispatched ~16:35: GPU 0 cons-ema-1 = EMA weights (d 0.998) on cons-ep6-1, same trajectory; kill < +0.0015.
+  Scored: 0.43892, +0.00018 vs cons-ep6-1 (CI [+0.00001, +0.00035]) -> KILLED (OneCycle anneal already averages;
+  EMA helps only at epochs 1-3 on internal val). Reviewer running.
+- Ideation round 2 done: 20 ideas + 4 brief items in notes/ideas.jsonl (round 2). Killed at their own cheap probes:
+  c-4 (heterogeneous innovation + raw pair: +0.001 vs +0.004 for a same-type seed pair, runs/probe-affine/pairs.py)
+  and d-2 (group affine hurts). Selected: b-pair96 (deployable 2x96 seed pair), adj-5 (recurrent DropConnect),
+  adj-3 (speckled input masking); b-h160 running. Parked/proposed: rest (see statuses).
+- tuned-h160-1 scored: 0.43946, +0.0007 vs cons-ep6-1 (CI [-0.0014, +0.0028]), masked 0.5591 (+0.0025), 39.5 us/row
+  -> KILLED (< +0.003): capacity does not bind. Training on GPU 1 ran ~4x slower per epoch (cause unknown; GPU 1 idle
+  afterwards). cons-distill-1 reviewed accept_with_caveat (L-15: deploy members within budget, do not distil).
+- GPU 1 now (~15:25): cons-wdrop-1 = adj-5 recurrent DropConnect p 0.25 + locked dropout 0.1, 8 epochs, vs xo-gm1-sig4-1.
+- b-pair96 KILLED: pair96-s2 alone 0.43418 (-0.0046 vs cons-ep6-1, CI [-0.0069, -0.0024]) but masked 0.5559 (-0.0007);
+  ens-pair96-1 (packed s2+s0, fast_innov 970f168) 0.43857 (-0.0002 vs cons-ep6-1), masked 0.5581 (+0.0015), 42.0 us/row.
+  The pair only recovers the member penalty. Ensembling within the L2 budget on this CPU buys ~+0.0015 masked at most.
+- cons-wdrop-1 (adj-5, recurrent DropConnect 0.25 + locked 0.1, 8 epochs) scored: 0.43918, +0.0004 vs xo-gm1-sig4-1
+  (CI [-0.0014, +0.0020]), masked 0.5584 (+0.0018), 30.8 us/row. Val peak moved 5 -> 7 at the same level. KILLED.
+  Pattern: h160, pair96 and wdrop each give +0.0015..+0.0025 masked, none resolvable alone.
+- cons-futy-1 (brief D1 future-y aux heads) 0.43848, -0.0003 vs cons-ep6-1 (CI [-0.0016, +0.0011]), masked +0.0003:
+  KILLED. cons-speckle-1 (adj-3) 0.43756, -0.0012 vs xo-gm1-sig4-1 (CI [-0.0034, +0.0010]), masked +0.0002: KILLED.
+  Round 2 so far: 8 nulls (distill, EMA, h160, pair96, wdrop, speckle, futy, + c-4/d-2 CPU kills).
+- Dispatched ~16:45: GPU 0 cons-level-1 (d-3 level-decoupled loss, lambda 0.5), GPU 1 cons-jlat-1 (d-1 joint
+  lattice aux CE 0.3 for the 0.469/0.657 groups); both 6 epochs vs cons-ep6-1, judged on masked / 0.657 group.
+- (done) GPU 1 (~16:10): cons-futy-1 = brief D1 future-y aux heads (h 25/50/100/200, lambda 0.5), 6 epochs vs cons-ep6-1.
+- GPU 0 now (~15:55): cons-speckle-1 = adj-3 speckled input masking p 0.15 + column dropout, 8 epochs, vs xo-gm1-sig4-1.
+- (done) GPU 0: pair96-s2 then pair96-s0 (gru_innov hidden 96, 6 epochs, config-only from acdd9be), then pack with
+  python -m src.fast_innov into ens-pair96-1 and score (target: beat cons-ep6-1 by >= +0.003 masked at <= 45 us/row).
 - Anomaly-hunter (I-18..I-22): innovations are not OOD on vault (more events, same size; only i1 volume
   innovations 1.4x). Weak LB transfer = smaller gain on mask-like rows (masked/all 0.55-0.77) + LB noise (~1 SE).
   Selection rule I-22: chain CI on search as the gate, masked gain as the expected LB size, flag masked/all < 0.7,

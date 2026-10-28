@@ -1,0 +1,85 @@
+{
+ "id": "cons-speckle-1",
+ "parent_ids": [
+  "xo-gm1-sig4-1"
+ ],
+ "operator": "mutation",
+ "idea_id": "adj-3",
+ "strategy_arm": "conservative",
+ "hypothesis": "Training-only speckled input masking (p 0.15 per element of x and e, never the event bits) plus whole-sequence column dropout (0.05 per x/e column, i1-volume x+e block as a unit 0.1) regularises the 227-input wmse GRU, moves the epoch-5 val peak later and gives >= +0.002 on search and masked vs xo-gm1-sig4-1.",
+ "git_ref": "41d029568d3dce0c00509cbf1cb654c0f8caf552",
+ "config_hash": "daa3af571e22",
+ "seed": 2,
+ "env_image": "envs/train.sif (torch 2.7.1+cu128); inference envs/infer.sif",
+ "model_family": "rnn_gru",
+ "core_techniques": [
+  "ar1_innovation_inputs",
+  "event_bits",
+  "full_sequence_bptt",
+  "raw_features",
+  "stacked_gru",
+  "wmse_loss",
+  "speckled_input_masking",
+  "column_dropout"
+ ],
+ "train_time_s": 419.7205719947815,
+ "search_score": 0.4375628721984167,
+ "search_t0": 0.43294328325982934,
+ "search_t1": 0.4421824611370041,
+ "search_se": 0.012172952703938398,
+ "gain_norm": -1.1125578316850533,
+ "ci_vs_parent": {
+  "xo-gm1-sig4-1": {
+   "mean": -0.0012448627330775943,
+   "lo": -0.0034241543156927927,
+   "hi": 0.0010030424823761356,
+   "sd": 0.0011023426644296446,
+   "n_boot": 2000,
+   "unit": "group"
+  }
+ },
+ "significant": false,
+ "noise_std": 0.0011418794647257977,
+ "runtime_s": 1705.3641929513306,
+ "us_per_row": 30.91514857369475,
+ "peak_mem": 141.32421875,
+ "artifact_mb": 0.8412036895751953,
+ "constraints_ok": true,
+ "constraint_failures": [],
+ "parity_max_abs_diff": 1.5363097190856934e-05,
+ "preds_sha256": {
+  "search": "59ccb0e77da20ae56afcc2ba358829f5fa69763c49f483c3d0107075ab568c16",
+  "vault": "ddf80f9849efad8fff4e51792c17ef04a981445c72c55644448349659a58ea36"
+ },
+ "scored_at": "2026-10-28T15:46:39",
+ "search_mask": "all_required_rows",
+ "search_se_seq": 0.005872930388135209,
+ "search_vault_mix": 0.4941131123628031,
+ "search_by_unit": {
+  "0.12543": {
+   "score": 0.6073099855563622,
+   "t0": 0.6039176930057,
+   "t1": 0.6107022781070244,
+   "n_seq": 114
+  },
+  "0.24133": {
+   "score": 0.5319328823751341,
+   "t0": 0.5116826523018403,
+   "t1": 0.5521831124484279,
+   "n_seq": 101
+  },
+  "0.46854": {
+   "score": 0.38713512511759995,
+   "t0": 0.3808338805583062,
+   "t1": 0.3934363696768937,
+   "n_seq": 400
+  },
+  "0.65687": {
+   "score": 0.2813899271441429,
+   "t0": 0.2835628656679733,
+   "t1": 0.2792169886203126,
+   "n_seq": 455
+  }
+ },
+ "search_masked": 0.556836831900964
+}

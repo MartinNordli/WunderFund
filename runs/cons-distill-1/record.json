@@ -1,0 +1,100 @@
+{
+ "id": "cons-distill-1",
+ "parent_ids": [
+  "cons-ep6-1"
+ ],
+ "operator": "mutation",
+ "idea_id": "distill-ens3",
+ "strategy_arm": "conservative",
+ "hypothesis": "Distilling the 3-seed gru_innov ensemble ens-xo3-1 (search 0.44246, +0.0036 over the best single seed, but 140 us/row packed) into one 2x128 student (target = 0.5*clip(y) + 0.5*teacher, wmse weights from true |clip(y)|) captures at least half of the ensemble gain: search >= cons-ep6-1 + 0.002 at the same seed, at single-model runtime (~30 us/row).",
+ "git_ref": "d68a071e2d2c65889a77600794cab43422192b0b",
+ "config_hash": "be740d30e01b",
+ "seed": 2,
+ "env_image": "envs/train.sif (torch 2.7.1+cu128); inference envs/infer.sif",
+ "model_family": "rnn_gru",
+ "core_techniques": [
+  "ar1_innovation_inputs",
+  "event_bits",
+  "full_sequence_bptt",
+  "raw_features",
+  "stacked_gru",
+  "wmse_loss",
+  "ensemble_distillation"
+ ],
+ "train_time_s": 485.5,
+ "train_time_note": "fit 344.5 s (6 epochs) + teacher stage 141 s (3 teachers over 9537 train seqs)",
+ "teacher_runs": [
+  "xo-gm1-sig4-1",
+  "rev-xo-s0",
+  "rev-xo-s1"
+ ],
+ "selfcheck_us_per_row": 30.89,
+ "parity_max_abs_diff_seq0": 1.94e-05,
+ "search_score": 0.4387278611392441,
+ "search_t0": 0.4348179262439891,
+ "search_t1": 0.4426377960344992,
+ "search_se": 0.012285596304846012,
+ "gain_norm": -0.00973527077805196,
+ "ci_vs_parent": {
+  "cons-ep6-1": {
+   "mean": -1.4561275326347018e-05,
+   "lo": -0.0009100692979657473,
+   "hi": 0.0008814661674603375,
+   "sd": 0.00045637512469424,
+   "n_boot": 2000,
+   "unit": "group"
+  }
+ },
+ "significant": false,
+ "noise_std": 0.0011418794647257977,
+ "runtime_s": 1755.40295888572,
+ "us_per_row": 31.822299462510273,
+ "peak_mem": 141.62890625,
+ "artifact_mb": 0.8403444290161133,
+ "constraints_ok": true,
+ "constraint_failures": [],
+ "parity_max_abs_diff": 1.0013580322265625e-05,
+ "preds_sha256": {
+  "search": "7e6289f9c2ca99cf70f5fbb81138b8e35cd7a248a4548595d7eeeb7121a6eeb3",
+  "vault": "4cdccb9f1ffe8938abcc01affab16ca94f32385d44b185b0f9d740a4849e48ba"
+ },
+ "scored_at": "2026-10-28T15:04:56",
+ "search_mask": "all_required_rows",
+ "search_se_seq": 0.005976526362662759,
+ "search_vault_mix": 0.4954047077204881,
+ "search_by_unit": {
+  "0.12543": {
+   "score": 0.6083074838799916,
+   "t0": 0.6066982815998602,
+   "t1": 0.609916686160123,
+   "n_seq": 114
+  },
+  "0.24133": {
+   "score": 0.53419652705936,
+   "t0": 0.5140566536740604,
+   "t1": 0.5543364004446598,
+   "n_seq": 101
+  },
+  "0.46854": {
+   "score": 0.38878572626714986,
+   "t0": 0.384104660265447,
+   "t1": 0.3934667922688527,
+   "n_seq": 400
+  },
+  "0.65687": {
+   "score": 0.2802284129818692,
+   "t0": 0.2826542212018938,
+   "t1": 0.27780260476184454,
+   "n_seq": 455
+  }
+ },
+ "search_masked": 0.5570461193490679,
+ "reviewer_verdict": "accept_with_caveat",
+ "lesson_ids": [
+  "L-15",
+  "L-4",
+  "L-11",
+  "L-9",
+  "L-13"
+ ]
+}

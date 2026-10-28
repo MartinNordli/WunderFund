@@ -68,6 +68,13 @@ noise_std with CI, and scope/caveats. Merge or discard duplicates.
       only, with the same seed and the same epoch-1 batch order.
     - agg-hft2-1 vs xo-gm1-sig4-1 has paired sd 0.0016 (+13 input features).
     - So the paired sd of a same-seed change ranges over 0.0006-0.0035.
+  - More data points (2026-10-28, later): cons-distill-1 vs cons-ep6-1 has paired sd 0.00046, the new lowest (same
+    seed and batch order, target change only, L-15). A same-seed target or schedule change resolves gains of about
+    +0.001. Internal val (256 seqs) is much noisier for the same pair: seq-bootstrap sd 0.00096, and chain-level is
+    likely about 2x that.
+  - Lower bound (2026-10-28): cons-ema-1 vs cons-ep6-1 (same trajectory, only the exported weights are the EMA) has
+    paired sd 0.00009, with a prediction shift of rms 0.009 (L-16). When the function barely moves, a CI that
+    excludes 0 can sit on a +0.0002 gain. Read the size of the gain, not only the sign of the CI.
 
 ### L-5: Train on the metric's row weights: |clip y|-weighted MSE (the f* = E[|y_c| y_c | x] / E[|y_c| | x] estimator) beats plain MSE by about +0.018 on the 2x128 GRU, and most of the gain survives the emulated mask
 - Run: cons-gm1-1 vs baseline-gru-v2-s2 (current best before this run). Isolated causal change: config `loss`
@@ -240,6 +247,8 @@ noise_std with CI, and scope/caveats. Merge or discard duplicates.
     - the innovation model peaks at epoch 5-6 and then overfits (L-9, L-10), so regularisation or the schedule
       is the next lever;
     - between-group calibration and the 0.657 group (L-3, L-5).
+  - Update (2026-10-28): distilling the seed ensemble into one same-size student does not carry the seed-ensemble
+    gain (L-15). The variance-side gain has to be deployed (members), not distilled.
 - Scope/caveats:
   - One seed each, and the parents differ: two raw-input parents and one innovation parent.
   - The sig-3 augmentation was weak (about 11% of rows deleted; the event share goes from 0.57 to 0.64, the vault
@@ -331,3 +340,109 @@ noise_std with CI, and scope/caveats. Merge or discard duplicates.
   (exp/speed-1 052f728) brings the innovation GRU to 28.6-31.1 us/row (cpu 2 vault / cpu 7 search; the scorer CPU
   and split shift timing by ~8%). Breakdown: ORT 2-layer core 21.3 us (run_with_iobinding, 4 nodes), numpy
   front-end 4.8 us (10 calls), loop + DataPoint 1.3 us. Further gains need a cheaper core (hidden size, layers).
+
+### L-15: Distilling a same-architecture seed ensemble into one same-size student does not carry the ensemble gain to search. The soft target speeds early training, but the annealed schedule reaches the same function. The ensemble's gain is seed variance, which a single student picks up again. Judge distillation on search only: internal val is noisy and tilted toward val-selected teachers
+- Run: cons-distill-1 vs cons-ep6-1 (seed 2, 6 epochs, same batch order). Isolated causal change: the training
+  target becomes 0.5\*clip(y) + 0.5\*clip(teacher), with weights still |clip(true y)|. The teacher is the in-sample
+  mean of xo-gm1-sig4-1, rev-xo-s0 and rev-xo-s1 (packed as ens-xo3-1). Model, inputs and inference are unchanged.
+- Measured:
+  - search -0.00001 = -0.01 noise_std, paired chain CI [-0.0009, +0.0009] (sd 0.00046), not significant. vs the
+    current best xo-gm1-sig4-1: -0.0001 (-0.09 noise_std).
+  - Masked +0.0004 vs the parent. Per unit (0.125/0.241/0.469/0.657): +0.0021 / +0.0004 / -0.0001 / -0.0008.
+  - The ensemble beats the parent by +0.0037 on search. The student captured 0% of that (<= 24% at the CI upper bound).
+  - Internal val: +0.0017, seq-bootstrap [-0.0001, +0.0036], sd 0.00096. The gap shrank every epoch:
+    +0.0071 / +0.0061 / +0.0041 / +0.0023 / +0.0020 / +0.0017.
+  - Reviewer checks: runs/cons-distill-1/logs/review_check.json.
+- Why internal val showed +0.0017 when search showed 0.0000:
+  - Most of it is noise. The two differ by about 1.6 combined sd (more at chain level). Inverse-variance pooling
+    gives +0.0003 +- 0.0004.
+  - The rest is a selection tilt. All three teachers' checkpoints were picked as the best of 8 epochs on the same
+    256 internal-val seqs. Teacher minus parent is +0.0055 on internal val vs +0.0037 on search, and the student
+    inherits a share of that through its target.
+  - It is not a leak: the student never sees val labels.
+- What the student did:
+  - It moved 36% of the way toward the ensemble on both search and internal val (projection beta 0.36, corr 0.54
+    on both).
+  - The rest of its shift (rms 0.053) is new seed-like variation, so it is only 15% closer to the ensemble than the
+    parent (rms 0.080 vs 0.094).
+  - Partly copying the ensemble's function bought no search score. The part of the ensemble that pays (averaging
+    away seed-specific error) is not something one SGD run inherits through its target.
+- What the shrinking per-epoch gap says:
+  - The soft target is a lower-variance target. It helps in the high-LR early phase, like a curriculum.
+  - OneCycle annealing averages away that same gradient noise. The 6-epoch curve still rises at epoch 6 (L-13).
+  - The converged function is limited by optimisation (seed) variance, not label noise: about 185M training rows
+    already average label noise.
+  - Supporting evidence: the student's in-sample excess (256 train seqs minus internal val) equals the parent's
+    (+0.0081 each), so distillation did not reduce memorisation either.
+- The in-sample teacher partly copies labels:
+  - Teacher minus parent is +0.0104 on the student's training rows vs +0.0055 held out. About half of what the
+    target adds there is the 8-epoch teachers' memorised fit (teacher in-sample excess +0.0130, single
+    xo-gm1-sig4-1 +0.0122).
+  - That diluted the signal. But the student moved 36% toward the held-out ensemble and still gained nothing on
+    search, so target cleanliness is not the bottleneck shown here.
+- What a follow-up would need:
+  - Cross-fitted (OOF) teacher:
+    - Build it only from OOF preds the ensemble arm needs anyway (`src.main oof`, CLAUDE.md), not as a dedicated
+      5-fold x 3-seed job.
+    - Use fixed-epoch teachers (6-epoch final checkpoints, no val selection).
+    - Fund it only if there is first evidence that the student is target-limited, e.g. a final-epoch gain that does
+      not shrink with training length.
+    - Success: >= +0.002 on search at the annealed final epoch with the paired CI excluding 0 (>= 4x the 0.00046
+      paired sd), and repeated at a second seed (L-9).
+  - Family-diverse teacher: first show, from stored preds, a packed 2-family ensemble that beats the 3-seed
+    gru_innov ensemble by >= +0.004 on search (bias diversity, not seed variance), with member rms differences
+    clearly above the parent-to-seed-ensemble rms of 0.094. Even then, expect a same-size student to capture at most about a third
+    (this run's beta 0.36).
+  - Default: take variance-side gains by deploying members within the runtime budget (L-14: about 49 us/row local),
+    for example 2 members or smaller cores, not by distillation.
+- Scope/caveats:
+  - One seed, alpha 0.5 only, same-size student, same family. alpha 1.0, a temperature or hidden-state matching,
+    and a larger teacher than student are untested.
+  - The in-sample and internal-val sets are different seqs, so cross-set excesses include a set-difficulty term.
+  - Training costs +141 s for the teacher pass, and the teacher file is 763 MB (regenerable; delete after review).
+
+### L-16: Under OneCycle, averaging the weights of one run (EMA, SWA over the tail) adds nothing at the annealed final checkpoint, because the cosine anneal already does that averaging. The EMA moves predictions by 1/15 of a seed difference, almost orthogonally to the seed-ensemble direction. Weight averaging can only pay if it averages different trajectories (A2 soup), and only up to what a prediction ensemble of those same trajectories gains
+- Run: cons-ema-1 vs cons-ep6-1 (gru_innov 2x128, wmse, seed 2, 6 epochs). Isolated causal change: the exported weights
+  are an EMA of the training weights (decay 0.998, warm-up min(d, (1+t)/(10+t)), updated every step). The raw trajectory
+  is bit-identical to the parent (ckpt max abs diff 0.0), so the paired diff is the EMA alone.
+- Measured:
+  - Search +0.00018 = **+0.16 noise_std**, paired chain CI [+0.00001, +0.00035] (sd 0.00009), significant=false. Kill
+    line +0.0015: killed. vs the current best xo-gm1-sig4-1: +0.00009 (+0.08 noise_std).
+  - Masked +0.00004. Per unit (0.125/0.241/0.469/0.657): -0.0002 / -0.0001 / +0.0004 / +0.0002.
+  - Internal val EMA - raw by epoch: +0.0027 / +0.0037 / +0.0030 / +0.0004 / +0.0005 / +0.00005.
+  - Prediction shift vs parent (runs/cons-ema-1/logs/review_check.json, search, rows 99+): EMA rms 0.0094. A seed
+    change (cons-ep6-2) moves predictions by 0.141, and the 3-seed ensemble ens-xo3-1 by 0.094. The EMA shift correlates
+    0.03 with the ensemble shift (projection beta 0.003). The EMA weights differ from the raw ones by 0.46% relative L2.
+- Mechanism:
+  - The EMA gain follows the LR. Over epochs 1-3 (high LR) the EMA removes SGD noise and gains +0.003.
+  - The EMA half-life is 346 steps, about 1.2 epochs. Over the last 1.2 epochs of the 6-epoch OneCycle (pct_start 0.05,
+    cosine), the LR is <= ~11% of peak and ends at ~4e-9. The raw weights barely move there, so the EMA averages
+    nearly identical points.
+  - So under an annealed schedule, EMA replaces the anneal; it does not add to it. L-13 found the same from the other
+    side: the annealed final checkpoint already matches the best early-stopped epoch.
+- Relation to L-15 (cons-distill-1, same parent, same day): there a lower-variance target, here lower-variance
+  weights. Both gains shrink to zero by the end of the anneal. Together they say that the gap to the 3-seed ensemble
+  (+0.0037 on search) is between-trajectory (seed) variance. Nothing inside one SGD run reaches it: the EMA shift is
+  orthogonal to it, and the distilled student copied 36% of the ensemble function and still gained 0.
+- Rules for weight-averaging ideas (brief A1/A2):
+  - Do not run SWA or EMA over the tail of an annealed OneCycle run, at any decay that stays inside the low-LR tail.
+    Expect <= +0.0003.
+  - EMA/SWA only matter with a non-annealed tail: a constant or cyclic LR, or a mid-schedule snapshot. That is a
+    schedule change that competes with the anneal. Run it only if something else needs a high-LR tail. Even then,
+    the EMA at epoch 3 (0.4325 internal val) is far below the annealed epoch 6 (0.4360), so EMA does not shorten
+    training.
+  - A2 (fork-and-average soup) is the only weight-averaging idea that targets between-trajectory variance. Its
+    ceiling is the gain of a *prediction* ensemble of the same forked children. Forked children share their first
+    epochs, so that gain is likely below the independent-seed +0.0037. Gate it on stored preds first:
+    - The children's prediction ensemble must gain >= +0.002 on search over one child.
+    - The children's mean shift must have rms of the order of the 0.094 seen for independent seeds.
+    - Only then test whether the weight average is linearly connected (the internal-val interpolation probe) and
+      whether it keeps most of that prediction-ensemble gain.
+  - Default, as in L-15: take variance gains by deploying ensemble members within the runtime budget.
+- Scope/caveats:
+  - One seed, decay 0.998 only, 6-epoch OneCycle on gru_innov 2x128.
+  - A larger decay (e.g. 0.9995, half-life ~1400 steps, about 4.8 epochs) would reach back into the high-LR phase.
+    It was not tested and would more likely hurt the final checkpoint than help it.
+  - EMA under an 8-epoch schedule, a constant LR or label-noise-heavy targets was not tested.
+  - Same-trajectory paired sd here is 0.00009 (L-4 lower bound). Same-trajectory comparisons resolve effects of
+    +0.0002, but such effects are not worth deploying.

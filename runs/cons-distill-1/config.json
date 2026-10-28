@@ -1,0 +1,1 @@
+{"model": "gru_innov", "hidden": 128, "layers": 2, "seed": 2, "epochs": 6, "batch_size": 32, "lr": 0.001, "weight_decay": 0.0, "loss": "wmse", "window": null, "val_seqs": 256, "grad_clip": 1.0, "warmup_frac": 0.05, "distill": {"teacher": "runs/cons-distill-1/teacher_train.npy", "alpha": 0.5, "teacher_runs": ["xo-gm1-sig4-1", "rev-xo-s0", "rev-xo-s1"]}}

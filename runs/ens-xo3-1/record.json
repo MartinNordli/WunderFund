@@ -1,0 +1,108 @@
+{
+ "split_version": 2,
+ "model_family": "rnn_gru",
+ "env_image": "envs/train.sif (torch 2.7.1+cu128); inference envs/infer.sif",
+ "id": "ens-xo3-1",
+ "parent_ids": [
+  "xo-gm1-sig4-1",
+  "rev-xo-s0",
+  "rev-xo-s1"
+ ],
+ "operator": "ensemble",
+ "idea_id": "seed-ensemble-innov",
+ "strategy_arm": "ensemble",
+ "git_ref": "acdd9be1fbeeae17309d6c0951dd2f3fdfffca07",
+ "config_hash": null,
+ "seed": null,
+ "train_time_s": 0,
+ "created_at": 1793198952.6283035,
+ "reviewer_verdict": null,
+ "core_techniques": [
+  "ar1_innovation_inputs",
+  "event_bits",
+  "full_sequence_bptt",
+  "raw_features",
+  "stacked_gru",
+  "wmse_loss",
+  "seed_ensemble"
+ ],
+ "hypothesis": "Averaging the three gru_innov seeds (8 epochs; seeds 2/0/1) gains over the best single seed; packed into one lean graph (shared front-end, mean head) it fits the runtime budget.",
+ "provenance_note": "No training: preds are the float32 mean of the three runs' preds; submission packed by python -m src.fast_innov (exp/speed-1 acdd9be) from their model.onnx files.",
+ "search_score": 0.4424558769161636,
+ "search_t0": 0.43838124233993025,
+ "search_t1": 0.446530511492397,
+ "search_se": 0.012240033133566561,
+ "gain_norm": 7.637985032262281,
+ "ci_vs_parent": {
+  "xo-gm1-sig4-1": {
+   "mean": 0.0036129134981930386,
+   "lo": 0.0015099215093021452,
+   "hi": 0.005531198759252175,
+   "sd": 0.0010148340106816683,
+   "n_boot": 2000,
+   "unit": "group"
+  },
+  "rev-xo-s0": {
+   "mean": 0.00873915491084138,
+   "lo": 0.006319637672482078,
+   "hi": 0.011649583122411078,
+   "sd": 0.0013593475258085852,
+   "n_boot": 2000,
+   "unit": "group"
+  },
+  "rev-xo-s1": {
+   "mean": 0.0046354929530412325,
+   "lo": 0.002735283359309676,
+   "hi": 0.00649509318685799,
+   "sd": 0.0009540079379840521,
+   "n_boot": 2000,
+   "unit": "group"
+  }
+ },
+ "significant": true,
+ "noise_std": 0.0011418794647257977,
+ "runtime_s": 7757.213789798784,
+ "us_per_row": 140.62957057612948,
+ "peak_mem": 143.421875,
+ "artifact_mb": 2.5115137100219727,
+ "constraints_ok": false,
+ "constraint_failures": [
+  "projected platform runtime 7757s > 2700s"
+ ],
+ "parity_max_abs_diff": 8.761882781982422e-06,
+ "preds_sha256": {
+  "search": "f0914ed800d3b8cc2ed423c70df95cffafa16096649d3f9b6f4d6db046774ed2",
+  "vault": "21db099feb5cf564d6215146216a3e8bac9bcf8f1d1db21836d4aad3d17fba5b"
+ },
+ "scored_at": "2026-10-28T14:49:36",
+ "search_mask": "all_required_rows",
+ "search_se_seq": 0.0059579554395939,
+ "search_vault_mix": 0.4988040820874844,
+ "search_by_unit": {
+  "0.12543": {
+   "score": 0.6146409301304576,
+   "t0": 0.6115376188465027,
+   "t1": 0.6177442414144126,
+   "n_seq": 114
+  },
+  "0.24133": {
+   "score": 0.5356028261794408,
+   "t0": 0.5164214671094819,
+   "t1": 0.5547841852493998,
+   "n_seq": 101
+  },
+  "0.46854": {
+   "score": 0.3932618571328539,
+   "t0": 0.38813106151863175,
+   "t1": 0.39839265274707597,
+   "n_seq": 400
+  },
+  "0.65687": {
+   "score": 0.2853895948906057,
+   "t0": 0.2877959578179528,
+   "t1": 0.28298323196325864,
+   "n_seq": 455
+  }
+ },
+ "search_masked": 0.560807062407802
+}

@@ -1,0 +1,85 @@
+{
+ "id": "cons-futy-1",
+ "parent_ids": [
+  "cons-ep6-1"
+ ],
+ "operator": "mutation",
+ "idea_id": "b-futy",
+ "strategy_arm": "conservative",
+ "hypothesis": "A training-only linear head on the layer-2 GRU state predicting clip(y[s+h]) for t0/t1 at h in {25,50,100,200} (loss = wmse(main) + 0.5 * mean_h wmse(aux_h), own |clip y[s+h]| weights, rows with s+h > 19999 dropped) makes the shared encoder carry the future-price component (L-12). Expected >= +0.003 on search vs cons-ep6-1 (same seed 2, same data order, 6 epochs) and masked >= +0.002. Only the main head is exported, so inference is unchanged.",
+ "git_ref": "bdfc73e9d865a18b95374fef8c884be94a47e549",
+ "config_hash": "640bd433912f",
+ "seed": 2,
+ "env_image": "envs/train.sif (torch 2.7.1+cu128); inference envs/infer.sif",
+ "model_family": "rnn_gru",
+ "core_techniques": [
+  "ar1_innovation_inputs",
+  "event_bits",
+  "full_sequence_bptt",
+  "raw_features",
+  "stacked_gru",
+  "wmse_loss",
+  "multi_horizon_future_target_aux_head",
+  "fast_lean_onnx_inference"
+ ],
+ "train_time_s": 321.1,
+ "search_score": 0.43847679359625896,
+ "search_t0": 0.43477170142195376,
+ "search_t1": 0.44218188577056416,
+ "search_se": 0.012270125841217542,
+ "gain_norm": -0.2296074645961972,
+ "ci_vs_parent": {
+  "cons-ep6-1": {
+   "mean": -0.000279420801938581,
+   "lo": -0.0016096962341588222,
+   "hi": 0.0011231648961228728,
+   "sd": 0.0006976918309918806,
+   "n_boot": 2000,
+   "unit": "group"
+  }
+ },
+ "significant": false,
+ "noise_std": 0.0011418794647257977,
+ "runtime_s": 1851.2531514662783,
+ "us_per_row": 33.55994571465999,
+ "peak_mem": 141.45703125,
+ "artifact_mb": 0.8406047821044922,
+ "constraints_ok": true,
+ "constraint_failures": [],
+ "parity_max_abs_diff": 1.0311603546142578e-05,
+ "preds_sha256": {
+  "search": "a416dd37a7cba1f0e3e2ef68dc68c55715e003242f862a36fd6d2ce15a530124",
+  "vault": "030df16ba6593a42f9251621267056d945c69c7b88406035c3cb68271e47b154"
+ },
+ "scored_at": "2026-10-28T15:46:16",
+ "search_mask": "all_required_rows",
+ "search_se_seq": 0.005966758337983193,
+ "search_vault_mix": 0.495371504202429,
+ "search_by_unit": {
+  "0.12543": {
+   "score": 0.6078293316622936,
+   "t0": 0.6068115765690801,
+   "t1": 0.6088470867555069,
+   "n_seq": 114
+  },
+  "0.24133": {
+   "score": 0.5353289969915396,
+   "t0": 0.5136147938350679,
+   "t1": 0.5570432001480111,
+   "n_seq": 101
+  },
+  "0.46854": {
+   "score": 0.387504586462844,
+   "t0": 0.38282258731294133,
+   "t1": 0.39218658561274666,
+   "n_seq": 400
+  },
+  "0.65687": {
+   "score": 0.28022971863817314,
+   "t0": 0.2841921001306277,
+   "t1": 0.27626733714571855,
+   "n_seq": 455
+  }
+ },
+ "search_masked": 0.5568754326603796
+}

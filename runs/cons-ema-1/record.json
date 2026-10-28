@@ -1,0 +1,92 @@
+{
+ "id": "cons-ema-1",
+ "parent_ids": [
+  "cons-ep6-1"
+ ],
+ "operator": "mutation",
+ "idea_id": "ema-weights",
+ "strategy_arm": "conservative",
+ "hypothesis": "An exponential moving average of the weights (decay 0.998, warm-up d_t=min(d,(1+t)/(10+t)), updated every optimizer step) over the parent's unchanged training trajectory beats the raw annealed final weights by >= +0.0015 on search (same-trajectory paired comparison vs cons-ep6-1). Kill if gain < +0.0015.",
+ "git_ref": "ada6fc4d63f0ec9a0005042e8e4e70e324a3c16d",
+ "config_hash": "0f37e0108ae4",
+ "seed": 2,
+ "env_image": "envs/train.sif (torch 2.7.1+cu128); inference envs/infer.sif",
+ "model_family": "rnn_gru",
+ "core_techniques": [
+  "ar1_innovation_inputs",
+  "event_bits",
+  "full_sequence_bptt",
+  "raw_features",
+  "stacked_gru",
+  "wmse_loss",
+  "ema_weights"
+ ],
+ "train_time_s": 355.4,
+ "notes": "Raw-weight trajectory bit-identical to cons-ep6-1 (per-epoch loss and val_wp equal to all printed digits). Internal val ep6: raw 0.435982, EMA 0.436033 (+0.00005). Raw final ckpt at ckpt/model_raw.pt. Self-check 33.0 us/row (1 search seq), deterministic.",
+ "search_score": 0.4389230240022975,
+ "search_t0": 0.4351392217312185,
+ "search_t1": 0.4427068262733765,
+ "search_se": 0.012155759104365654,
+ "gain_norm": 0.1611784456712078,
+ "ci_vs_parent": {
+  "cons-ep6-1": {
+   "mean": 0.00018069208286418967,
+   "lo": 9.732409341792204e-06,
+   "hi": 0.0003540636271442923,
+   "sd": 8.854908699378043e-05,
+   "n_boot": 2000,
+   "unit": "group"
+  }
+ },
+ "significant": false,
+ "noise_std": 0.0011418794647257977,
+ "runtime_s": 1724.8866405843057,
+ "us_per_row": 31.26903771481011,
+ "peak_mem": 143.609375,
+ "artifact_mb": 0.8402738571166992,
+ "constraints_ok": true,
+ "constraint_failures": [],
+ "parity_max_abs_diff": 6.67572021484375e-06,
+ "preds_sha256": {
+  "search": "cb5271c9bd8fb186267a27f5d708cb2113f0fee2b8bf5539d7a8068322c4e035",
+  "vault": "e309bb48236f0628a719958a5704d0ec740b6ba1a479f63eedccc67267e1b1f2"
+ },
+ "scored_at": "2026-10-28T15:20:08",
+ "search_mask": "all_required_rows",
+ "search_se_seq": 0.005866454083575541,
+ "search_vault_mix": 0.49523536182910016,
+ "search_by_unit": {
+  "0.12543": {
+   "score": 0.6060312800261378,
+   "t0": 0.6048821032818195,
+   "t1": 0.6071804567704562,
+   "n_seq": 114
+  },
+  "0.24133": {
+   "score": 0.5336958705252625,
+   "t0": 0.5144635222595378,
+   "t1": 0.5529282187909871,
+   "n_seq": 101
+  },
+  "0.46854": {
+   "score": 0.3892563972497778,
+   "t0": 0.38453204411987724,
+   "t1": 0.3939807503796784,
+   "n_seq": 400
+  },
+  "0.65687": {
+   "score": 0.2811938495775202,
+   "t0": 0.28418293751480106,
+   "t1": 0.27820476164023933,
+   "n_seq": 455
+  }
+ },
+ "search_masked": 0.5566835052247694,
+ "reviewer_verdict": "accept_with_caveat",
+ "lesson_ids": [
+  "L-16",
+  "L-4",
+  "L-13",
+  "L-15"
+ ]
+}

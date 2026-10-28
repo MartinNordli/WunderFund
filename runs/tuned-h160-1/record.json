@@ -1,0 +1,87 @@
+{
+ "id": "tuned-h160-1",
+ "parent_ids": [
+  "cons-ep6-1"
+ ],
+ "operator": "mutation",
+ "idea_id": "capacity-h160",
+ "strategy_arm": "tuned_specialist",
+ "split_version": 2,
+ "hypothesis": "The fast inference path freed runtime and a 3-seed ensemble gains +0.0036, so the 2x128 gru_innov may be capacity/variance limited; widening to 2x160 (the largest size clearly under the ~49 us/row local budget) beats cons-ep6-1 at the same seed by >= +0.003 on search.",
+ "git_ref": "e35228c4863c7cf5fa916419802b04b83ca288f1",
+ "config_hash": "aa2607c55984",
+ "seed": 2,
+ "env_image": "envs/train.sif (torch 2.7.1+cu128); inference envs/infer.sif",
+ "model_family": "rnn_gru",
+ "core_techniques": [
+  "ar1_innovation_inputs",
+  "event_bits",
+  "full_sequence_bptt",
+  "raw_features",
+  "stacked_gru",
+  "wmse_loss",
+  "hidden_160",
+  "lean_onnx_fast_path"
+ ],
+ "train_time_s": 1323.440491437912,
+ "provenance_note": "Config-only mutation of cons-ep6-1 (hidden 128 -> 160). Code = exp/speed-1 (acdd9be: same gru_innov model as 6a73f0a + fast export path); empty commit e35228c marks the run. Local self-check us_per_row 41.2 / 40.5 (two runs), deterministic.",
+ "search_score": 0.43945677142731554,
+ "search_t0": 0.4363578284618141,
+ "search_t1": 0.44255571439281693,
+ "search_se": 0.012243526884800486,
+ "gain_norm": 0.6286073131710009,
+ "ci_vs_parent": {
+  "cons-ep6-1": {
+   "mean": 0.0007208091245327932,
+   "lo": -0.0013746257539731812,
+   "hi": 0.0027983074859994324,
+   "sd": 0.0010723107431243,
+   "n_boot": 2000,
+   "unit": "group"
+  }
+ },
+ "significant": false,
+ "noise_std": 0.0011418794647257977,
+ "runtime_s": 2177.181248410232,
+ "us_per_row": 39.468739507719874,
+ "peak_mem": 142.1796875,
+ "artifact_mb": 1.2119083404541016,
+ "constraints_ok": true,
+ "constraint_failures": [],
+ "parity_max_abs_diff": 7.092952728271484e-06,
+ "preds_sha256": {
+  "search": "58baca9cf5c8b16571945da4cee6954f50d70c60965eaacb417ef7bf8c746771",
+  "vault": "d0db3eff9ac8be1019217a973cbc584fe853dd22aa08ce8ffe2c5807475a3a7a"
+ },
+ "scored_at": "2026-10-28T15:22:16",
+ "search_mask": "all_required_rows",
+ "search_se_seq": 0.005970246706804212,
+ "search_vault_mix": 0.49580873831330013,
+ "search_by_unit": {
+  "0.12543": {
+   "score": 0.6109017256863917,
+   "t0": 0.609930448864308,
+   "t1": 0.6118730025084753,
+   "n_seq": 114
+  },
+  "0.24133": {
+   "score": 0.5301012613332179,
+   "t0": 0.5152117367455963,
+   "t1": 0.5449907859208395,
+   "n_seq": 101
+  },
+  "0.46854": {
+   "score": 0.38949886919960514,
+   "t0": 0.38596558481301535,
+   "t1": 0.3930321535861949,
+   "n_seq": 400
+  },
+  "0.65687": {
+   "score": 0.28230704565998643,
+   "t0": 0.28475334114732237,
+   "t1": 0.27986075017265055,
+   "n_seq": 455
+  }
+ },
+ "search_masked": 0.5591218249200586
+}

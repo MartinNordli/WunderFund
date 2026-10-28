@@ -1,0 +1,27 @@
+{
+ "id": "pair96-s0",
+ "parent_ids": [
+  "cons-ep6-2"
+ ],
+ "operator": "mutation",
+ "idea_id": "b-pair96",
+ "strategy_arm": "ensemble",
+ "split_version": 2,
+ "git_ref": "acdd9be1fbeeae17309d6c0951dd2f3fdfffca07",
+ "config_hash": "94dd9733d438",
+ "seed": 0,
+ "env_image": "envs/train.sif (torch 2.7.1+cu128); inference envs/infer.sif",
+ "model_family": "rnn_gru",
+ "core_techniques": [
+  "ar1_innovation_inputs",
+  "event_bits",
+  "full_sequence_bptt",
+  "raw_features",
+  "stacked_gru",
+  "wmse_loss"
+ ],
+ "train_time_s": null,
+ "created_at": 1793201187.4543765,
+ "hypothesis": "Ensemble member: gru_innov at hidden 96 (config-only), 6 epochs; two such seeds packed in one graph (ens-pair96-1) should beat one 2x128 seed by >= +0.003 masked at <= 45 us/row.",
+ "provenance_note": "Config-only run by the orchestrator (code exp/speed-1 acdd9be)."
+}

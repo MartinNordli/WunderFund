@@ -1,0 +1,88 @@
+{
+ "id": "full-xo-1f",
+ "parent_ids": [
+  "full-xo-1"
+ ],
+ "operator": "mutation",
+ "idea_id": "inference-speed-innov",
+ "strategy_arm": "lb_probe",
+ "split_version": "full",
+ "hypothesis": "Same weights and preds as full-xo-1, re-exported with the fast gru_innov inference path (exp/speed-1: lean 4-node ONNX core, IOBinding ping-pong, fused numpy front-end) so the projected platform runtime fits the L-14 budget (~32 us/row local).",
+ "git_ref": "052f728c89ccb0feef580a7d09df8fd769dbeffb",
+ "config_hash": "58e579c7f0e3",
+ "seed": 2,
+ "env_image": "envs/train.sif (torch 2.7.1+cu128) via bin/train_full; inference envs/infer.sif",
+ "model_family": "rnn_gru",
+ "core_techniques": [
+  "ar1_innovation_inputs",
+  "event_bits",
+  "full_sequence_bptt",
+  "raw_features",
+  "stacked_gru",
+  "wmse_loss",
+  "full_data_training"
+ ],
+ "train_time_s": null,
+ "created_at": 1793188513.5216086,
+ "provenance_note": "Re-export of runs/full-xo-1/ckpt/model.pt (preds copied unchanged) with code 052f728. Trained on train + search + valid (vault) labels via bin/train_full (WF_LABELS=/wf_labels, human-run, approved 2026-10-28) as a public-LB probe. Its search and vault scores are in-sample and meaningless: never use this run for selection, vault comparison, noise floors or ensembling decisions. config_hash is config_hash(config.json); train_time_s is filled from train_meta.json after the human run.",
+ "reviewer_verdict": null,
+ "search_score": 0.45867408410541194,
+ "search_t0": 0.45302000689906646,
+ "search_t1": 0.4643281613117574,
+ "search_se": 0.011904481463832465,
+ "gain_norm": 0.0,
+ "ci_vs_parent": {
+  "full-xo-1": {
+   "mean": 0.0,
+   "lo": 0.0,
+   "hi": 0.0,
+   "sd": 0.0,
+   "n_boot": 2000,
+   "unit": "group"
+  }
+ },
+ "significant": false,
+ "noise_std": 0.0011418794647257977,
+ "runtime_s": 1825.6530996608778,
+ "us_per_row": 33.095853493432514,
+ "peak_mem": 141.45703125,
+ "artifact_mb": 0.8409137725830078,
+ "constraints_ok": true,
+ "constraint_failures": [],
+ "parity_max_abs_diff": 1.3202428817749023e-05,
+ "preds_sha256": {
+  "search": "00b15862748ffdf0f26875ce966a01e6075bf697814e38c5da52c6d8f10d91ef",
+  "vault": "1ce2ade3a520ebaf8d234808fd400c42171874223d18dca02a76735959eab353"
+ },
+ "scored_at": "2026-10-28T14:41:48",
+ "search_mask": "all_required_rows",
+ "search_se_seq": 0.005555531355889368,
+ "search_vault_mix": 0.5111454381368574,
+ "search_by_unit": {
+  "0.12543": {
+   "score": 0.6196351144731953,
+   "t0": 0.6183262842765803,
+   "t1": 0.6209439446698102,
+   "n_seq": 114
+  },
+  "0.24133": {
+   "score": 0.5499960958150525,
+   "t0": 0.5279792581967804,
+   "t1": 0.5720129334333247,
+   "n_seq": 101
+  },
+  "0.46854": {
+   "score": 0.4244022436462199,
+   "t0": 0.41418021322429,
+   "t1": 0.4346242740681499,
+   "n_seq": 400
+  },
+  "0.65687": {
+   "score": 0.2994844712340384,
+   "t0": 0.30267836066888326,
+   "t1": 0.2962905817991935,
+   "n_seq": 455
+  }
+ },
+ "search_masked": 0.5673240986316956
+}
