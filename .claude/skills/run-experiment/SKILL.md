@@ -6,7 +6,7 @@ description: Orchestrator procedure for one research-loop iteration, steps 3-5 o
 
 Preconditions: notes/progress.md is current, and `python3 scripts/select_next.py` has produced a
 decision (arm, operator, parent_ids, flags). If flags.surprise or flags.plateau is set, handle that first
-(section 6: surprise means a reviewer audit plus a strategist debrief, and checkpoint 4 if > 3x noise;
+(section 6: surprise means a reviewer audit plus a strategist debrief, and checkpoint 4 if the move is > 0.010;
 plateau means forking the best under a different arm plus an ideation round).
 
 ## 1. Prepare (orchestrator, sandboxed Bash, each command on its own)
@@ -35,7 +35,7 @@ Never read or report vault numbers.
 ## 4. Review (Agent tool, subagent_type reviewer, never the implementer itself)
 The brief contains: run id, parent(s), current best id and score, noise_std, and the GPU free for
 verification runs if the run is a new best (significant=true). Score any verification runs the reviewer
-creates. If |gain_norm| > 3, this is a surprise: stop at checkpoint 4 after the audit.
+creates. If the move vs the strongest parent exceeds 0.010 (flags.surprise), this is a surprise: stop at checkpoint 4 after the audit.
 
 ## 5. Update state
 - `python3 scripts/build_journal.py --top 10`

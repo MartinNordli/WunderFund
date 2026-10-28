@@ -6,8 +6,8 @@
   +0.0111]), masked 0.5566, 45.7 us/row, 0.84 MB. Gains are additive. GPU 1: agg-sig2-1 (sig-2 on cons-gm1-1).
   RESUME (session hit its usage limit 2026-10-25): check runs/xo-gm1-sig4-1/review.md and record.json
   (reviewer_verdict), then bin/score rev-xo-s0 and rev-xo-s1 if their preds exist; check runs/agg-sig2-1 for
-  record.json/writeup.md and bin/score it. Pending human answers: LB submission (cons-gm1-1 or
-  xo-gm1-sig4-1 zip) and the proposed surprise threshold of 3x paired SE (~0.010) instead of 3x noise_std.
+  record.json/writeup.md and bin/score it. Surprise threshold changed 2026-10-28 (human approved): |move vs strongest parent| > 0.010, in
+  scripts/select_next.py, protocol section 6/8 and the run-experiment skill; xo-gm1-sig4-1 (+0.0076) is no surprise.
 - cons-gm1-1 (2026-10-25): 2x128 GRU, raw features, |clip y|-weighted MSE (config-only change from the
   baseline). Search 0.43126, masked 0.5524; seeds 0/1/2 = 0.43125/0.42928/0.43126 (mean 0.4306), each
   +0.017..+0.021 over its same-seed mse parent with CI excluding 0. Reviewer accept_with_caveat (L-5).
@@ -17,7 +17,10 @@
 - split_v1 (superseded, split_version 1, not valid for the loop): baseline-gru-s1 search 0.41719
   (3-seed mean 0.41678, noise_std 0.00035), reviewer accept_with_caveat. Vanilla 2x128 GRU, raw features, MSE, 8 epochs (about 7 min on one H100).
   33 us/row, about 1,300 s projected test runtime, 0.68 MB zip. Vault score sealed.
-- Public LB: baseline-gru-s0 = 0.63097 (leader 0.67406 on 2026-10-25).
+- Public LB: cons-gm1-1 = 0.64602 (reported 2026-10-28; +0.0151 over baseline-gru-s0 = 0.63097, matching
+  its search gain). Leader 0.67406 on 2026-10-25. Details: notes/submissions.md.
+  Human rule (2026-10-28): next submission only when the expected LB is >= 0.66 (~search 0.445 at the 1:1
+  ratio seen so far), or when the comparison is needed. xo-gm1-sig4-1 (expected ~0.654) is not submitted.
 
 ## Running
 - split_v2 rebuild done by the human (2026-10-25 10:16; train 9537, search 1070, 0 NaN), committed 7dfb353.

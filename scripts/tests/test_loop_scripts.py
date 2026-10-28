@@ -72,10 +72,16 @@ with tempfile.TemporaryDirectory() as tmp:
     ds = [decide(runs, k) for k in range(300)]
     ok(all(d["arm"] in select_next.EXPLORE for d in ds), "budget forces explore after exploit streak")
     ok(ds[0]["flags"]["plateau"], f"plateau flagged ({ds[0]['flags']['experiments_since_significant_gain']} since gain)")
-    # 4. surprise flag
-    mk(runs, "zbig", 200, strategy_arm="conservative", search_score=0.7, gain_norm=-4.0, model_family="gru",
-       core_techniques=["gru"], **v)
-    ok(decide(runs, 0)["flags"]["surprise"], "surprise flagged for |gain_norm| > 3")
+    # 4. surprise flag: |score - parent| = |gain_norm| * noise_std against SURPRISE_ABS
+    mk(runs, "zmid", 200, strategy_arm="conservative", search_score=0.7, gain_norm=-4.0, noise_std=0.001,
+       model_family="gru", core_techniques=["gru"], **v)
+    ok(not decide(runs, 0)["flags"]["surprise"], "no surprise for a 0.004 move")
+    mk(runs, "zbig", 201, strategy_arm="conservative", search_score=0.7, gain_norm=-12.0, noise_std=0.001,
+       model_family="gru", core_techniques=["gru"], **v)
+    ok(decide(runs, 0)["flags"]["surprise"], "surprise flagged for a 0.012 move")
+    mk(runs, "zxo", 202, strategy_arm="conservative", search_score=0.7, gain_norm=18.0, noise_std=0.001,
+       ci_vs_parent={"pa": {"mean": 0.018}, "pb": {"mean": 0.007}}, model_family="gru", core_techniques=["gru"], **v)
+    ok(not decide(runs, 0)["flags"]["surprise"], "crossover: move measured vs the strongest parent")
     # 5. journal
     recs = build_journal.load_records(runs)
     ok([r["id"] for r in recs][:3] == ["base-s0", "base-s1", "base-s2"], "journal sorted by creation")

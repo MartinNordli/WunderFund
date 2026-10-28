@@ -18,7 +18,8 @@ Rules implemented:
 - crossover with probability 0.15 when a second valid parent with a different model family or core
   technique set exists.
 - flags: plateau (>= 5 completed experiments since the last significant improvement of the best) and
-  surprise (latest |gain_norm| > 3).
+  surprise (latest |score - strongest parent| > SURPRISE_ABS = 0.010, i.e. ~3x the paired chain-level SE of a
+  difference; human decision 2026-10-28, replacing |gain_norm| > 3, which fired at ~1 SE).
 """
 import argparse
 import json
@@ -33,7 +34,7 @@ EXPLORE = ["aggressive_rewrite", "robust_simple", "contrarian"]
 ARMS = EXPLOIT + EXPLORE
 C_UCB, P_SOFTMAX, EXPLORE_SHARE, SHARE_TOL, WINDOW = 1.0, 0.3, 0.3, 0.1, 10
 TEMP_PARENT, P_CROSSOVER, FAIL_REWARD = 0.2, 0.15, -1.0
-PLATEAU_N, SURPRISE = 5, 3.0
+PLATEAU_N, SURPRISE_ABS = 5, 0.010
 
 
 def load(runs):
@@ -125,9 +126,13 @@ def decide(recs, is_valid, rng):
             break
         since += 1
     latest = completed[-1] if completed else None
+    # Move vs the strongest parent (gain_norm is the max over parents, which a crossover inflates).
+    means = [c["mean"] for c in ((latest or {}).get("ci_vs_parent") or {}).values() if c]
+    delta = (min(means) if means else latest["gain_norm"] * latest["noise_std"]
+             if latest and latest.get("gain_norm") is not None and latest.get("noise_std") else None)
     flags = {"plateau": since >= PLATEAU_N, "experiments_since_significant_gain": since,
-             "surprise": bool(latest and latest.get("gain_norm") is not None
-                              and abs(latest["gain_norm"]) > SURPRISE),
+             "surprise": bool(delta is not None and abs(delta) > SURPRISE_ABS),
+             "surprise_delta": delta,
              "surprise_run": latest["id"] if latest else None}
     best = max(valid, key=lambda r: r["search_score"]) if valid else None
     return {"arm": arm, "operator": operator, "parent_ids": parents, "mode": mode, "budget_override": override,

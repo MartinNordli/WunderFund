@@ -274,7 +274,8 @@ Each iteration:
 Plateau rule: if the best search score has not improved significantly (section 4.5)
 in 5 consecutive completed experiments, fork the current best under a different arm
 and run an ideation round.
-Surprise rule: any move larger than 3x noise_std, in either direction, triggers a
+Surprise rule: any move larger than 0.010 (~3x the paired chain-level SE of a difference; human decision
+2026-10-28, replacing 3x noise_std), in either direction, triggers a
 reviewer audit and a strategist debrief before the next dispatch.
 When candidates are within noise, prefer the faster one.
 Curriculum: simplest strong baseline first, then more complex methods, ensembles last.
@@ -339,7 +340,7 @@ Stop and ask me:
 2. After the first ideation round: the idea portfolio with probabilities. I choose
    directions and the explore share.
 3. When anomaly-hunter finds something that may be rule-sensitive.
-4. After the audit of any surprise larger than 3x noise_std.
+4. After the audit of any surprise (a move larger than 0.010, section 6).
 5. Final selection. Unseal vault scores for the top candidates by search score.
    Propose a primary (best vault among candidates whose search and vault scores agree
    within noise) and a second choice that is a strong ensemble or a strong candidate
