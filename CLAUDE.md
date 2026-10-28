@@ -8,7 +8,8 @@ Deadline: 2026-11-15 23:59 UTC (final submission). 5 LB submissions/day.
 - Task: stream 20,000-row sequences (112 float32 features), predict t0, t1 of instrument i0 on steps
   99-19,999. Metric: global |y|-weighted Pearson on clipped [-2, 2] targets, mean over t0/t1.
 - Inference: python 3.11, numpy 2.2.6 / onnxruntime 1.23.2 / pyarrow 19.0.1, 1 CPU, 16 GB, 60 min for
-  39.4M rows, ZIP <= 20 MB, deterministic. Budget rule: projected runtime <= 2700 s (~68 us/row here).
+  39.4M rows, ZIP <= 20 MB, deterministic. Budget rule: projected platform runtime <= 2700 s. The
+  platform is ~1.3x slower than this node (scorer uses 1.4, L-14), so the budget is ~49 us/row here (hard failure ~65).
 - Official GRU baseline (starter/baseline): 0.617052 on valid with mask, 33.8 us/row here.
 
 ## Layout and isolation

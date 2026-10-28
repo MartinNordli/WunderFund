@@ -22,6 +22,9 @@ SEQ_LEN, WARMUP = 20_000, 99
 TEST_ROWS = 39_400_000
 TIME_LIMIT_S = 3600.0
 RUNTIME_BUDGET = 0.75          # card: projected test runtime must stay below 75% of the limit
+# Platform wall time / local time (L-14 correction: five LB runs give 1.16-1.38; 1.4 is conservative).
+# runtime_s is the projected platform runtime (it was local time before 2026-10-28); budget ~49 us/row here.
+PLATFORM_FACTOR = 1.4
 ZIP_LIMIT_MB = 20.0
 RAM_LIMIT_MB = 16 * 1024
 PARITY_ATOL = 2e-3             # max |batched - row-by-row| on required rows of the check sample
@@ -200,7 +203,7 @@ def score_run(a):
             diff = float("inf")
         out["parity_max_abs_diff"] = diff
         out["us_per_row"] = chk["us_per_row"]
-        out["runtime_s"] = chk["us_per_row"] * 1e-6 * TEST_ROWS + chk["init_s"]
+        out["runtime_s"] = PLATFORM_FACTOR * (chk["us_per_row"] * 1e-6 * TEST_ROWS + chk["init_s"])
         out["peak_mem"] = chk["peak_rss_mb"]
         if diff > PARITY_ATOL:
             fails.append(f"parity: batched preds differ from row-by-row by {diff:.2e} > {PARITY_ATOL}")
@@ -209,7 +212,7 @@ def score_run(a):
         if not chk.get("deterministic", False):
             fails.append("non-deterministic predictions across runs")
         if out["runtime_s"] > RUNTIME_BUDGET * TIME_LIMIT_S:
-            fails.append(f"projected runtime {out['runtime_s']:.0f}s > {RUNTIME_BUDGET * TIME_LIMIT_S:.0f}s")
+            fails.append(f"projected platform runtime {out['runtime_s']:.0f}s > {RUNTIME_BUDGET * TIME_LIMIT_S:.0f}s")
         if chk["peak_rss_mb"] > RAM_LIMIT_MB * 0.75:
             fails.append(f"peak RSS {chk['peak_rss_mb']:.0f} MB > 75% of 16 GB")
     else:

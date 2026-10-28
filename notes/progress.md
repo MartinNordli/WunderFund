@@ -54,6 +54,17 @@
   and the human submits. split_version "full" keeps it out of the loop.
   DONE 13:12: trained (624 s, best epoch 5, internal val 0.4388 vs 0.4360 for cons-ep6-1), bin/score ok (47 us/row,
   parity 1.2e-5). Zip ready; waiting for the human's LB submission.
+- 2026-10-28: full-xo-1 TIMED OUT on the LB (3720 s). Not a regression: same cost as xo-gm1-sig4-1 (+2%), which
+  was itself at the limit. The platform CPU is ~2.1x slower than ours (L-14). Local budget ~32 us/row (scorer constraint
+  still says 2700 s local; changing it needs the human). gru_innov models (44-47 us/row) need the L-8 speed work first.
+  APPROVED + DONE same day: eval/run_eval.py PLATFORM_FACTOR = 2.15 (runtime_s is now projected platform time;
+  older records hold local time). Fast gru_innov path on exp/speed-1 (052f728, wt/speed-1): lean 4-node ONNX,
+  IOBinding ping-pong, fused front-end; 44 -> 29 us/row, parity 3e-6. Branch new gru_innov children from 052f728
+  (or merge it). full-xo-1f = full-xo-1 re-exported: scored 31.1 us/row, 2634 s platform, constraints ok; zip ready
+  for the human's LB submission. LB full-xo-1f = 0.65102 (well inside the time limit): +0.0039 vs xo-gm1-sig4-1,
+  below the ~0.005 readable delta (I-22): full-data training is suggestive, not established. Best LB so far.
+  CORRECTION: platform wall times (human) give a factor of ~1.3, not 2.15; the full-xo-1 timeout was a platform
+  outlier (L-14 correction). PLATFORM_FACTOR 1.4 (budget ~49 us/row local) approved and set the same day. Remaining cost: ORT core 21 us, front-end 5 us, loop 1.3 us (runs/speed-1/micro.py).
 - Anomaly-hunter (I-18..I-22): innovations are not OOD on vault (more events, same size; only i1 volume
   innovations 1.4x). Weak LB transfer = smaller gain on mask-like rows (masked/all 0.55-0.77) + LB noise (~1 SE).
   Selection rule I-22: chain CI on search as the gate, masked gain as the expected LB size, flag masked/all < 0.7,

@@ -310,3 +310,24 @@ noise_std with CI, and scope/caveats. Merge or discard duplicates.
   - Tested on the innovation trunk only. On the raw wmse GRU (peak at epoch 8, L-9) 6 epochs is untested and likely
     worse.
   - 5 epochs and lower peak LR were not tested.
+
+### L-14 (corrected below: the factor is ~1.3, the timeout was a platform outlier): The platform CPU is about 2.1x slower than our scorer node. The 2700 s budget rule (68 us/row local) is wrong: an innovation GRU at 44 us/row local (1,730 s projected) times out on the LB
+- Runs: full-xo-1 LB "RUN TIMEOUT ... after 3720 seconds"; xo-gm1-sig4-1 (same solution.py and graph) passed (LB 0.64717).
+  Interleaved re-timing, 24 vault seqs, one pinned CPU (runs/diag-timeout/timing_vault.json): full-xo-1 43.96,
+  xo-gm1-sig4-1 43.04, cons-gm1-1 30.07 us/row; per-seq spread < 1%; 0 denormals in states or inputs.
+- Implied platform/local factor: >= 3720 / (39.4M x 44.0 us) = 2.15 for full-xo-1, <= 3600 / (39.4M x 43.0 us) = 2.12
+  for xo-gm1-sig4-1. Both sit at the limit; platform run-to-run noise of a few % decides pass/fail.
+- How to apply: 3600 s / 39.4M rows = 91 us/row on the platform = ~42 us/row local at hard failure. With the 75% margin
+  the local budget is ~32 us/row (cons-gm1-1 at 30 and the baseline at 33.8 fit; no gru_innov model does). Until the
+  scorer constraint is recalibrated, treat ~32 us/row local as the limit and never submit above ~38 us/row local.
+- CORRECTION (2026-10-28, platform wall times from the human): the 2.15 factor is WRONG. full-xo-1's timeout was
+  a platform outlier. Wall times: baseline-gru-s0, cons-gm1-1 and the other early runs 25-26 min, xo-gm1-sig4-1 37 min,
+  full-xo-1f 26 min. Against warm local time x 39.4M rows: baseline 32.9 us -> 1.16-1.20; cons-gm1-1 30.1 ->
+  1.27-1.32; xo-gm1-sig4-1 43.0 -> 1.31; full-xo-1f 28.6-31.1 -> 1.27-1.38. The real factor is ~1.3 (no visible fixed
+  overhead). full-xo-1 should have taken ~38 min and was killed at 62 (>= 1.6x its expected time), so a single
+  platform run can be much slower than usual. A 75% budget does not protect against that; resubmitting does.
+  With factor 1.4 (conservative): budget ~49 us/row local, hard failure ~65 us/row.
+- Follow-up (same day): scorer recalibrated (PLATFORM_FACTOR 2.15, human approved). The fast gru_innov path
+  (exp/speed-1 052f728) brings the innovation GRU to 28.6-31.1 us/row (cpu 2 vault / cpu 7 search; the scorer CPU
+  and split shift timing by ~8%). Breakdown: ORT 2-layer core 21.3 us (run_with_iobinding, 4 nodes), numpy
+  front-end 4.8 us (10 calls), loop + DataPoint 1.3 us. Further gains need a cheaper core (hidden size, layers).
