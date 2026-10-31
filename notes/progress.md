@@ -64,7 +64,11 @@
     train_full of both members (+ valid x3 oversampling per L-18) -> needs the human (bin/train_full + LB).
   - cons-d6-1 (sentinel hygiene) 0.43789, -0.0019 vs cons-level-1 (CI [-0.0040, +0.0003]), masked -0.0007: KILLED
     (review pending).
-  - SESSION STOPPED ~07:00 on the usage limit. RESUME: tuned-lr112-1 (GPU 0) and pp-e5-1 (CPU) implementers were
+  - 07:00-07:40: pp-e5-1 (test-time block masks) gate fail; tuned-lr112-1 (2x112 r64 member) 0.43751, -0.0023 vs
+    cons-level-1 (CI [-0.0046, +0.0000]), masked -0.0025: KILLED. Shrunk members (2x96, 2x112 r64) lose as much as a
+    pair gains, so the deployable-pair leg of the 0.66 route is gone. Left: d-7 (running, GPU 0), full-data retrain
+    (+0.004 LB), and the human decisions (c-6, F1.2).
+  - (old) SESSION STOPPED ~07:00 on the usage limit. RESUME: tuned-lr112-1 (GPU 0) and pp-e5-1 (CPU) implementers were
     still running; check runs/<id>/record.json + writeup.md, then bin/score each (alone), reviewer for the
     killed round-3 runs (cons-e2-1, pp-c9-1, pp-d8-1, con-deny13-1, cons-d6-1). If the 2x112 r64 member penalty
     is <= 0.0015: train its second seed, pack the pair, time it on an 8470 node, then ask the human for train_full.

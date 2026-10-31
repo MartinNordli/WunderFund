@@ -1,0 +1,87 @@
+{
+ "id": "tuned-lr112-1",
+ "parent_ids": [
+  "cons-level-1"
+ ],
+ "operator": "mutation",
+ "idea_id": "c2-lowrank-input",
+ "strategy_arm": "tuned_specialist",
+ "hypothesis": "A gru_innov member with a learned low-rank input projection (227 -> r=64, linear, no bias) feeding a 2x112 GRU (weight bytes equal to the 2x96 member) loses <= 0.0015 vs cons-level-1 on search and internal val, so a seed pair of such members could beat one 2x128 model under the L2/runtime budget.",
+ "git_ref": "7ca740b70cf1d1106a2907be8ee45a88228164e1",
+ "config_hash": "6ee7bcf84686",
+ "seed": 2,
+ "env_image": "envs/train.sif (torch 2.7.1+cu128); inference envs/infer.sif",
+ "model_family": "rnn_gru",
+ "core_techniques": [
+  "ar1_innovation_inputs",
+  "event_bits",
+  "full_sequence_bptt",
+  "raw_features",
+  "stacked_gru",
+  "wmse_loss",
+  "level_decoupled_loss",
+  "low_rank_input_projection"
+ ],
+ "train_time_s": 478.3,
+ "search_score": 0.4375109481405711,
+ "search_t0": 0.4325208495687151,
+ "search_t1": 0.4425010467124272,
+ "search_se": 0.012113603945511978,
+ "gain_norm": -1.9895332393230094,
+ "ci_vs_parent": {
+  "cons-level-1": {
+   "mean": -0.0023416539662113873,
+   "lo": -0.004605491239485842,
+   "hi": 1.5459496092778303e-05,
+   "sd": 0.0011927333672125113,
+   "n_boot": 2000,
+   "unit": "group"
+  }
+ },
+ "significant": false,
+ "noise_std": 0.0011418794647257977,
+ "runtime_s": 2954.804689946468,
+ "us_per_row": 53.56641895195935,
+ "peak_mem": 141.01171875,
+ "artifact_mb": 0.5367813110351562,
+ "constraints_ok": false,
+ "constraint_failures": [
+  "projected platform runtime 2955s > 2700s"
+ ],
+ "parity_max_abs_diff": 1.3008713722229004e-05,
+ "preds_sha256": {
+  "search": "0a9a2db85c0e7ebda4b30df8c1f3478944c13d7a015287c9a96764fe3d59e7ab",
+  "vault": "992a5e87a8a0b1f8f2ee27690f13b2ca05fdc803d9294e2d9423d16101e27e5f"
+ },
+ "scored_at": "2026-10-31T06:03:53",
+ "search_mask": "all_required_rows",
+ "search_se_seq": 0.005817891240632986,
+ "search_vault_mix": 0.4940042626633623,
+ "search_by_unit": {
+  "0.12543": {
+   "score": 0.6056141749350512,
+   "t0": 0.6007139556442344,
+   "t1": 0.6105143942258681,
+   "n_seq": 114
+  },
+  "0.24133": {
+   "score": 0.5311741148311621,
+   "t0": 0.5106209355323681,
+   "t1": 0.551727294129956,
+   "n_seq": 101
+  },
+  "0.46854": {
+   "score": 0.3873285342724576,
+   "t0": 0.3812045203718565,
+   "t1": 0.3934525481730588,
+   "n_seq": 400
+  },
+  "0.65687": {
+   "score": 0.27915001866120326,
+   "t0": 0.28116981049862977,
+   "t1": 0.27713022682377675,
+   "n_seq": 455
+  }
+ },
+ "search_masked": 0.5554807332846501
+}
