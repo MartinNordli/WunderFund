@@ -1,0 +1,91 @@
+{
+ "id": "rs-gm4-1",
+ "parent_ids": [
+  "cons-ep6-1"
+ ],
+ "operator": "mutation",
+ "idea_id": "gm-4",
+ "strategy_arm": "robust_simple",
+ "hypothesis": "Weighting each training sequence's wmse term by a tempered (tau 0.5), clipped [0.2, 10], mean-1 density ratio from a cross-fitted features-only train-vs-vault adversarial classifier tilts training toward the vault-like regime: search_masked and search_vault_mix improve by >= +0.003 vs cons-ep6-1, all-rows search drops by at most ~0.002. Kill if masked gain < +0.003 or vault_mix gain < +0.003, or all-rows below parent by more than 1 chain SE.",
+ "git_ref": "d77a284452f52d9156397100aa713182c16f76c5",
+ "config_hash": "08c0151d9bcc",
+ "seed": 2,
+ "env_image": "envs/train.sif (torch 2.7.1+cu128, lightgbm 4.7.0 for the classifier); inference envs/infer.sif",
+ "model_family": "rnn_gru",
+ "core_techniques": [
+  "ar1_innovation_inputs",
+  "event_bits",
+  "full_sequence_bptt",
+  "raw_features",
+  "stacked_gru",
+  "wmse_loss",
+  "covariate_shift_importance_weights",
+  "adversarial_validation"
+ ],
+ "train_time_s": 397.1,
+ "notes": "Adversarial AUC (OOF, chain-grouped train folds) 0.994. tau 0.5 kept (ESS 2219.9 of 9281 >= 2000; tau 0.25 ESS 5614.8). 79% of train seqs sit at the lower clip; after mean-1 renormalisation the weights span 0.597..29.8. Internal val ep6 (256 seqs): unweighted 0.42856 (parent 0.43598, -0.0074), weighted 0.44743 (parent 0.45278, -0.0054). Self-check 75.9 us/row on the shared Xeon 6248R node (same graph as the parent; the brief notes ~2.4x slower timing on this node), deterministic=true.",
+ "shift_classifier_auc": 0.994,
+ "shift_tau": 0.5,
+ "shift_ess": 2219.9,
+ "search_score": 0.4330634591464969,
+ "search_t0": 0.4291524756477823,
+ "search_t1": 0.43697444264521146,
+ "search_se": 0.012206873849311493,
+ "gain_norm": -4.970330646847286,
+ "ci_vs_parent": {
+  "cons-ep6-1": {
+   "mean": -0.005675999936887358,
+   "lo": -0.007875945738594108,
+   "hi": -0.003280518809559681,
+   "sd": 0.0011807615573476815,
+   "n_boot": 2000,
+   "unit": "group"
+  }
+ },
+ "significant": false,
+ "noise_std": 0.0011418794647257977,
+ "runtime_s": 3966.004044451867,
+ "us_per_row": 71.89862514787819,
+ "peak_mem": 141.54296875,
+ "artifact_mb": 0.8401060104370117,
+ "constraints_ok": false,
+ "constraint_failures": [
+  "projected platform runtime 3966s > 2700s"
+ ],
+ "parity_max_abs_diff": 9.059906005859375e-06,
+ "preds_sha256": {
+  "search": "418600277c625a5204cd681297d3ab755280750a3138cf77fdc39e1e7c43eb38",
+  "vault": "2776e47c45eb9a2a8b9a51dba8a8c0b8640ff0a11fae24bcf51e3b1ad8020f13"
+ },
+ "scored_at": "2026-10-31T01:42:56",
+ "search_mask": "all_required_rows",
+ "search_se_seq": 0.005855775150177307,
+ "search_vault_mix": 0.49024230402647706,
+ "search_by_unit": {
+  "0.12543": {
+   "score": 0.6034062578259403,
+   "t0": 0.6023743429214549,
+   "t1": 0.6044381727304258,
+   "n_seq": 114
+  },
+  "0.24133": {
+   "score": 0.5265443040504546,
+   "t0": 0.5095728447139993,
+   "t1": 0.5435157633869099,
+   "n_seq": 101
+  },
+  "0.46854": {
+   "score": 0.381366095712531,
+   "t0": 0.37502290841118896,
+   "t1": 0.3877092830138731,
+   "n_seq": 400
+  },
+  "0.65687": {
+   "score": 0.2728492370902121,
+   "t0": 0.27679279131153295,
+   "t1": 0.2689056828688912,
+   "n_seq": 455
+  }
+ },
+ "search_masked": 0.5524943850630402
+}
