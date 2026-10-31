@@ -1,0 +1,29 @@
+{
+ "id": "pp-d8-1",
+ "parent_ids": [
+  "cons-level-1"
+ ],
+ "operator": "mutation",
+ "idea_id": "d-8",
+ "strategy_arm": "conservative",
+ "hypothesis": "Epoch-reset causal EMA of the GRU output (reset on every i0 price change, beta per epoch-age bucket 1-9/10-99/>=100, fitted on train internal val) averages model-specific within-epoch jitter: >= +0.001 all-rows and masked vs cons-level-1 at ~+1 us/row. Outcome on internal val: every beta > 0 loses in every bucket, so the fitted betas are all 0 and the preds are bit-identical to the parent's.",
+ "git_ref": "a4fd3f70186ba2aec5ba7cd567143c7443f5a9f9",
+ "config_hash": "5caf9e7ea2bc",
+ "seed": 2,
+ "env_image": "envs/train.sif (torch 2.7.1+cu128, CPU only); inference envs/infer.sif",
+ "model_family": "rnn_gru",
+ "core_techniques": [
+  "ar1_innovation_inputs",
+  "event_bits",
+  "full_sequence_bptt",
+  "raw_features",
+  "stacked_gru",
+  "wmse_loss",
+  "level_decoupled_loss",
+  "epoch_reset_output_ema"
+ ],
+ "train_time_s": 0.0,
+ "postproc_fit_note": "No retraining (parent checkpoint). CPU val predict 34 s; beta fitting + profile ~25 min CPU on a shared node.",
+ "smooth_beta": [[0.0, 0.0], [0.0, 0.0], [0.0, 0.0]],
+ "preds_identical_to_parent": true
+}
