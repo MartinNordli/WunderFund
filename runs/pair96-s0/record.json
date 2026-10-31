@@ -23,5 +23,9 @@
  "train_time_s": null,
  "created_at": 1793201187.4543765,
  "hypothesis": "Ensemble member: gru_innov at hidden 96 (config-only), 6 epochs; two such seeds packed in one graph (ens-pair96-1) should beat one 2x128 seed by >= +0.003 masked at <= 45 us/row.",
- "provenance_note": "Config-only run by the orchestrator (code exp/speed-1 acdd9be)."
+ "provenance_note": "Config-only run by the orchestrator (code exp/speed-1 acdd9be).",
+ "reviewer_verdict": "accept_with_caveat",
+ "lesson_ids": [
+  "L-20"
+ ]
 }

@@ -16,7 +16,7 @@
  "seed": null,
  "train_time_s": 0,
  "created_at": 1793198952.6283035,
- "reviewer_verdict": null,
+ "reviewer_verdict": "reject",
  "core_techniques": [
   "ar1_innovation_inputs",
   "event_bits",
@@ -104,5 +104,10 @@
    "n_seq": 455
   }
  },
- "search_masked": 0.560807062407802
+ "search_masked": 0.560807062407802,
+ "lesson_ids": [
+  "L-20",
+  "L-15",
+  "L-16"
+ ]
 }

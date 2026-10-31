@@ -25,7 +25,7 @@
  "train_time_s": null,
  "created_at": 1793188513.5216086,
  "provenance_note": "Re-export of runs/full-xo-1/ckpt/model.pt (preds copied unchanged) with code 052f728. Trained on train + search + valid (vault) labels via bin/train_full (WF_LABELS=/wf_labels, human-run, approved 2026-10-28) as a public-LB probe. Its search and vault scores are in-sample and meaningless: never use this run for selection, vault comparison, noise floors or ensembling decisions. config_hash is config_hash(config.json); train_time_s is filled from train_meta.json after the human run.",
- "reviewer_verdict": null,
+ "reviewer_verdict": "accept_with_caveat",
  "search_score": 0.45867408410541194,
  "search_t0": 0.45302000689906646,
  "search_t1": 0.4643281613117574,
@@ -84,5 +84,8 @@
    "n_seq": 455
   }
  },
- "search_masked": 0.5673240986316956
+ "search_masked": 0.5673240986316956,
+ "lesson_ids": [
+  "L-14"
+ ]
 }

@@ -41,6 +41,7 @@ noise_std with CI, and scope/caveats. Merge or discard duplicates.
   - One seed, 8-epoch OneCycle. The lattice starts slower (epoch-1 val 0.28 vs 0.37), so a longer matched
     schedule is untested.
   - The joint (s, delta) lattice (sig-1's parity argument) was not tested; only per-target marginals were.
+    Update (2026-10-31): a joint (k0, k1) lattice CE as a training-only aux on the wmse trunk is null (cons-jlat-1, L-19).
   - Cost: 268 head outputs + softmaxes + decode added 11.6 us/row (32.5 -> 44.1), not the +2 us the idea
     estimated. Budget about 0.04 us per head output for 1-thread ONNX.
   - A follow-up that wants the 0.657-group gain should keep the MSE trunk/head for the other groups (e.g. a
@@ -279,6 +280,7 @@ noise_std with CI, and scope/caveats. Merge or discard duplicates.
 - Rules:
   - Supervised decoders of the current observable change are redundant with first differences. A label-derived
     auxiliary is useful only if it targets the future-price component, e.g. an aux head on future-step changes.
+    Update (2026-10-31): that aux head was tested (cons-futy-1, horizons 25-200) and is null (L-19).
   - Stage-2-style pseudo-labels built from decoded past moves cannot track t.
   - When a feature map is fitted on train labels and then fed to a model trained on the same sequences (agg-hft2-1
     fitted its decoder on 500 of the GRU's own training seqs), fit it on disjoint folds or use OOF. Here in-sample
@@ -493,6 +495,10 @@ noise_std with CI, and scope/caveats. Merge or discard duplicates.
   - A paired chain CI between two seeds of one recipe can exclude zero (xo-lvwd-1-rs vs xo-lvwd-1: -0.0022
     [-0.0040, -0.0004]). Read cross-seed CIs as seed draws, never as evidence for a technique (L-4, L-9).
 - Scope/caveats:
+  - Audit (2026-10-31, runs/cons-level-1/review.md): the level term is a training-loss term only (sequence means of
+    y enter the loss, never the forward pass); no leakage. cons-level-1/-2 export the annealed epoch 6, but
+    **cons-level-3 exports epoch 5** (internal val tie 0.436535 vs 0.436520, strict `>`), so "annealed final
+    checkpoint" holds for 2 of the 3 level-loss runs.
   - 3 seeds for the stack and 1 ablation seed (s0). There is no s1 6-epoch base, so the s1 point is vs 8 epochs only.
   - Expected LB (I-22, masked gain): about +0.002 over the 8-epoch recipe without regularisers and +0.001 to +0.002
     over the 6-epoch default. Both are below a readable LB delta (~0.005), so this is no submission reason on its own.
@@ -561,3 +567,82 @@ noise_std with CI, and scope/caveats. Merge or discard duplicates.
     sealed vault score is transductive, not a clean holdout. Do not use it in final selection.
   - Both scores show constraints_ok false (72-74 us/row). That is the shared Xeon 6248R node artefact (L-17 caveat):
     the graphs are identical to cons-level-1, which measured 30.7 us/row on the 8470.
+
+### L-19: On the wmse + innovation GRU, training-only auxiliary targets (future-step heads, a joint tick-lattice CE) and label-free input/weight regularisers (speckled input masking, AdamW weight decay 0.1) are nulls. None moves all-rows search by more than 1.1 noise_std, and the masked diagnostic stays within +-0.0003. The trunk is fit-limited (L-18), so an extra training signal that the exported core cannot use, or a fit penalty, buys nothing
+- Runs. Each is a same-seed (s2, plus one s0 rerun) mutation with the same batch order. Aux heads are built after the
+  trunk (trunk init and RNG unchanged) and are dropped at export, so the graph and solution.py are unchanged.
+  | run | change | parent (epochs) | all-rows (paired chain CI) | noise_std | masked | int. val | best ep |
+  |---|---|---|---|---|---|---|---|
+  | cons-futy-1 | aux heads on clip y[s+h], h 25/50/100/200, weight 0.5 | cons-ep6-1 (6) | -0.0003 [-0.0016, +0.0011] | -0.2 | +0.0002 | -0.0004 | 6 -> 6 |
+  | cons-jlat-1 | joint (k0, k1) lattice CE, 0.469/0.657 groups, lambda 0.3 | cons-ep6-1 (6) | -0.0010 [-0.0031, +0.0012] | -0.9 | +0.0002 | -0.0014 | 6 -> 6 |
+  | cons-speckle-1 | speckle p 0.15 + column drop 0.05 + i1-volume block drop 0.1 | xo-gm1-sig4-1 (8) | -0.0012 [-0.0034, +0.0010] | -1.1 | +0.0002 | +0.0007 | 5 -> 7 |
+  | cons-wd-1 | AdamW weight_decay 0 -> 0.1 | xo-gm1-sig4-1 (8) | -0.0001 [-0.0005, +0.0002] | -0.1 | -0.0001 | 0.0000 | 5 -> 5 |
+  | cons-wd-2 | same, seed 0 | rev-xo-s0 (8) | +0.0005 [+0.0001, +0.0009] | +0.4 | +0.0003 | +0.0005 | 5 -> 5 |
+  - Mean of the five: **-0.0004 all-rows = -0.37 noise_std**, masked +0.0002. Nothing reaches a kill line.
+- Per idea:
+  - Future-step aux (the L-12 proposal: target the unobservable future-price term): the shared trunk is not
+    improved by having to forecast y at s+25..s+200. Per unit +0.0016 / +0.0015 / -0.0014 / -0.0008: no structure.
+  - Joint lattice (the L-3 open question): the 0.469 / 0.657 groups it targeted moved -0.0021 / +0.0001, and the
+    untargeted 0.241 group lost -0.0055. As an aux on the wmse trunk it carries no between-target parity information
+    that wmse misses.
+  - Speckle masking: it moved the best epoch 5 -> 7 and still lost on every unit (-0.0001 / -0.0015 / -0.0013 /
+    -0.0014). That contrasts with DropConnect, which gains only through the later checkpoint (L-17). Input
+    corruption is a fit penalty here, like SAM (L-18).
+  - Weight decay 0.1 at lr 1e-3: paired sd 0.0002 (L-4 lower-bound regime, as the EMA in L-16). The function barely
+    moves and the epoch-5 peak stays. The s0 CI excludes 0 at +0.0005, but that is the "read the size, not the
+    sign" case of L-4.
+- Rules:
+  - Do not fund further training-only aux heads on this trunk (future targets, lattice/distributional aux, decoded
+    labels: L-12, L-15) without a mechanism that changes what the exported core can compute. Aux heads that are
+    dropped at export only reshape the trunk features, and the trunk is not representation-limited at this budget.
+  - Do not fund input-corruption augmentation (speckle, column/block dropout) or weight decay <= 0.1 as
+    regularisers. Larger weight decay is untested but falls under the L-18 prior (fit-limited, low).
+- Scope/caveats:
+  - One seed per idea (two for weight decay), one strength each. futy and jlat ran without the level loss (the
+    6-epoch base before L-17); speckle and weight decay ran at 8 epochs, which L-17 says to avoid for regularisers.
+    Speckle at 6 epochs is untested, but its 8-epoch result already includes the later-checkpoint benefit.
+  - cons-wd-1/-2 run the old 6a73f0a inference path (45.8-46.2 us/row). Training-only changes, so the fast path applies.
+
+### L-20: Width is near-flat around hidden 128 on the 6-epoch gru_innov trunk (96: -0.0046, significant; 160: +0.0007, n.s.), and a 2-member pair of shrunk cores only buys back the shrink penalty. Packing full-size members runs into a cache cliff (3 x 2x128 = 140 us/row). So the seed-ensemble gain (+0.0036) is not deployable as distinct members under the budget
+- Runs (all seed-matched to cons-ep6-1 / cons-ep6-2, 6 epochs, config-only on acdd9be unless noted):
+  | run | what | all-rows vs reference | masked | us/row | MB |
+  |---|---|---|---|---|---|
+  | pair96-s2 | hidden 96, s2 | -0.0046 [-0.0069, -0.0024] vs cons-ep6-1 (-4.0 noise_std) | -0.0007 | 26.6 | 0.53 |
+  | ens-pair96-1 | packed mean of 2x96 s2 + s0 (970f168) | +0.0044 [+0.0031, +0.0058] vs pair96-s2; **-0.0002** vs cons-ep6-1 (no CI) | +0.0015 vs cons-ep6-1 | 42.0 | 1.06 |
+  | tuned-h160-1 | hidden 160, s2 | +0.0007 [-0.0014, +0.0028] vs cons-ep6-1 (+0.6 noise_std) | +0.0025 | 39.5 | 1.21 |
+  | ens-xo3-1 | packed mean of 3 x 2x128 (8-epoch seeds 2/0/1) | +0.0036 [+0.0015, +0.0055] vs best seed | +0.0042 | **140.6** | 2.51 |
+  - Internal val: 2x96 0.4311, 2x128 0.4360, 2x160 0.4361.
+  - Not reviewed here: tuned-lr112-1 (2x112 low-rank r64 member) -0.0023 vs cons-level-1 (CI [-0.0046, +0.0000]),
+    which matches the 2x96 penalty.
+- Isolated causal change: the hidden size (single models), or equal-weight averaging of stored member preds in one
+  packed lean graph (ensembles). No member was fitted on search.
+- Measured, shrink vs pair: the 2x96 shrink costs -0.0046 all-rows (units 0.241 / 0.469: -0.0105 / -0.0095).
+  The 2-member average gains +0.0044 over a member. The net is -0.0002 against one 2x128 at +11 us/row. The shrink
+  cost is almost all in all-rows. Masked, the member loses only -0.0007 and the pair nets +0.0015, which misses
+  the +0.003 masked hypothesis.
+- Measured, timing: ORT core only, random weights (runs/speed-1/menu.py, 2026-10-28 scorer node, before the move to the slow 6248R node): 2x96 16.9, 2x128 20.8,
+  2x160 29.5, 2x192 45.9, 2x256 114, 2 cores 2x96 31.6, 2 cores 2x128 56.6, 3 cores 2x128 120.7 us/row. Above
+  ~1.3 MB of weights (L2 is 2 MB per core) the cost grows superlinearly. So ens-xo3-1 (140.6 measured, 7757 s
+  projected) breaks the hard limit, and 2 x 2x128 (about 62 with the front-end) breaks the 49 us/row budget and
+  sits just under the ~65 us/row hard failure.
+- Pattern, diagnostic only (masked has no CI): wider and ensembled models gain more on the emulated mask than on
+  all rows (h160 +0.0025 / +0.0007; pair +0.0015 / -0.0002; ens-xo3 +0.0042 / +0.0036; DropConnect cons-wdrop-1
+  +0.0018 / +0.0004). Capacity and variance reduction lean toward the masked (small-unit, vault-like) rows, as the
+  level loss does (L-17).
+- Rules:
+  - Do not fund shrunk-member pairs (2x96, 2x112 low-rank). The penalty for shrinking a member equals the pair's
+    variance gain.
+  - Variance-side gains can only be deployed through shared-weight members (one core run at batch K costs about
+    1.5x K=1; runs/probe-jax notes): BatchEnsemble or MIMO-style. MIMO K=3 at H 128 already failed (cons-e2-1,
+    -0.0062, heads starved). The distinct-member route is closed under the budget unless members are under
+    ~0.65 MB each.
+  - hidden 160 is the only width step that fits (39.5 us/row, 1.21 MB, near the cache knee). It is +0.0007 n.s. on
+    one seed. It is worth a second seed only as part of a final full-data model where its masked lean matters. Do
+    not fund it as a search-score lever.
+  - When an ensemble's score.json says significant=true, check which parent the CI is against. ens-pair96-1's CI is
+    vs its weaker member, not vs the single 2x128 it has to beat.
+- Scope/caveats:
+  - One seed per width (s2). pair96-s0 was never scored alone, so the pair's per-member spread is unknown.
+  - ens-xo3-1 members are 8-epoch models and the others are 6-epoch. The 3-seed gain over the 6-epoch default is
+    not measured.
+  - The timing menu uses random weights and the ORT core only. The front-end adds about 5 us/row (L-14).

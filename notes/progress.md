@@ -68,6 +68,14 @@
     cons-level-1 (CI [-0.0046, +0.0000]), masked -0.0025: KILLED. Shrunk members (2x96, 2x112 r64) lose as much as a
     pair gains, so the deployable-pair leg of the 0.66 route is gone. Left: d-7 (running, GPU 0), full-data retrain
     (+0.004 LB), and the human decisions (c-6, F1.2).
+  - RESUMED 13:20 (human: "ja, fortsett"). GPU 1 WORKS AGAIN (torch matmul test ok), so 2 jobs run.
+    select_next 13:26: conservative on xo-lvwd-1, plateau flag (6 since a significant gain). Dispatched:
+    GPU 0 cons-d7-1 = d-7 hindsight-teacher targets on cons-level-1 (ae2e444), stage-0 teacher gate (+0.05 WP) first.
+    GPU 1 ts-e1-1 = e-1 BatchEnsemble K=4 (shared GRU weights, rank-1 input scales/biases, per-member heads) on
+    cons-level-1 (ae2e444), arm tuned_specialist as the plateau fork. OVERRIDE of select_next's parent xo-lvwd-1:
+    L-17 makes cons-level-1 (6 ep + level loss) the default parent; xo-lvwd-1 is +0.0001 n.s. and 8 epochs.
+    Reason for e-1: the only remaining deployable variance lever (shrunk pair closed; K=4 shared core ~1.5x).
+    Reviewer (CPU) on the 18 scored runs without a verdict, cons-level-1/2/3 audited fully.
   - (old) SESSION STOPPED ~07:00 on the usage limit. RESUME: tuned-lr112-1 (GPU 0) and pp-e5-1 (CPU) implementers were
     still running; check runs/<id>/record.json + writeup.md, then bin/score each (alone), reviewer for the
     killed round-3 runs (cons-e2-1, pp-c9-1, pp-d8-1, con-deny13-1, cons-d6-1). If the 2x112 r64 member penalty

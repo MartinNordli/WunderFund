@@ -80,5 +80,11 @@
   }
  },
  "search_masked": 0.5568049708288061,
- "split_version": 2
+ "split_version": 2,
+ "reviewer_verdict": "accept_with_caveat",
+ "lesson_ids": [
+  "L-19",
+  "L-3",
+  "L-4"
+ ]
 }
