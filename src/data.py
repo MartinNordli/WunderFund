@@ -162,3 +162,26 @@ class BatchLoader:
         threading.Thread(target=work, daemon=True).start()
         while (item := q.get()) is not sentinel:
             yield item
+
+
+class MimoBatchLoader(BatchLoader):
+    """e-2 MIMO batches: X (B, T, K, 112), y (B, T, K, 2). Slot k walks its own independent permutation
+    of idx; with probability rho an example repeats slot 0's sequence in every slot. Each distinct
+    sequence of a batch is read once (sorted) and gathered into the slots."""
+
+    def __init__(self, X, y, idx, batch_size, n_slots, rho, seed=0, prefetch=3):
+        super().__init__(X, y, idx, batch_size, shuffle=True, seed=seed, prefetch=prefetch)
+        self.k, self.rho = n_slots, rho
+
+    def _batches(self):
+        orders = np.stack([self.rng.permutation(self.idx) for _ in range(self.k)], 1)  # (n, K)
+        for i in range(0, len(orders), self.bs):
+            b = orders[i:i + self.bs].copy()
+            rep = self.rng.random(len(b)) < self.rho
+            b[rep] = b[rep, :1]
+            u, inv = np.unique(b, return_inverse=True)
+            inv = inv.reshape(b.shape)
+            Xu = np.asarray(self.X[u], dtype=np.float32)
+            yu = np.asarray(self.y[u], dtype=np.float32)
+            yield (np.ascontiguousarray(Xu[inv].transpose(0, 2, 1, 3)),
+                   np.ascontiguousarray(yu[inv].transpose(0, 2, 1, 3)), 0)

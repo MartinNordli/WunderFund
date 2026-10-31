@@ -6,7 +6,7 @@ import numpy as np
 import torch
 
 from . import models
-from .data import WARMUP, BatchLoader
+from .data import WARMUP, BatchLoader, MimoBatchLoader
 
 CLIP = 2.0
 
@@ -106,8 +106,13 @@ def fit(cfg, X, y, train_idx, val_idx=None, epochs=None, log=print, device="cuda
         log({"input_constants": rec})
     opt = torch.optim.AdamW(model.parameters(), lr=cfg["lr"], weight_decay=cfg.get("weight_decay", 0.0))
     epochs = epochs or cfg["epochs"]
-    loader = BatchLoader(X, y, train_idx, cfg["batch_size"], shuffle=True, seed=cfg["seed"],
-                         window=cfg.get("window"))
+    K = getattr(model, "n_slots", 1)  # e-2 MIMO: K slots of independent sequences, head k on slot k
+    if K > 1:
+        assert not cfg.get("window"), "MIMO loader takes whole sequences"
+        loader = MimoBatchLoader(X, y, train_idx, cfg["batch_size"], K, model.rho, seed=cfg["seed"])
+    else:
+        loader = BatchLoader(X, y, train_idx, cfg["batch_size"], shuffle=True, seed=cfg["seed"],
+                             window=cfg.get("window"))
     total = epochs * len(loader)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=cfg["lr"], total_steps=total,
                                                 pct_start=cfg.get("warmup_frac", 0.05))
@@ -124,7 +129,11 @@ def fit(cfg, X, y, train_idx, val_idx=None, epochs=None, log=print, device="cuda
                 mask = mask & (torch.arange(xb.shape[1], device=device) >= cfg.get("burn_in", WARMUP))
             mask = mask[None].expand(xb.shape[0], -1)
             pred, _ = model(xb)
-            loss = loss_fn(pred, yb, mask, cfg.get("loss", "mse"), cfg.get("level_lambda", 0.0))
+            if K > 1:  # mean over heads of the parent's loss on each slot's labels
+                loss = sum(loss_fn(pred[:, :, k], yb[:, :, k], mask, cfg.get("loss", "mse"),
+                                   cfg.get("level_lambda", 0.0)) for k in range(K)) / K
+            else:
+                loss = loss_fn(pred, yb, mask, cfg.get("loss", "mse"), cfg.get("level_lambda", 0.0))
             opt.zero_grad(set_to_none=True)
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), cfg.get("grad_clip", 1.0))
@@ -135,6 +144,12 @@ def fit(cfg, X, y, train_idx, val_idx=None, epochs=None, log=print, device="cuda
         rec = {"epoch": ep, "loss": tot / max(n, 1), "sec": time.time() - t0}
         if val_idx is not None and len(val_idx):
             rec["val_wp"] = score_internal(model, X, y, val_idx, device)
+            if K > 1:  # each head alone, same input repeated in every slot
+                rec["val_wp_heads"] = []
+                for k in range(K):
+                    model.eval_head = k
+                    rec["val_wp_heads"].append(score_internal(model, X, y, val_idx, device))
+                model.eval_head = None
             if rec["val_wp"] > best:
                 best, best_epoch = rec["val_wp"], ep
                 best_state = {k: v.detach().clone() for k, v in model.state_dict().items()}

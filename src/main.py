@@ -22,7 +22,7 @@ import torch
 from . import models
 from .data import full_train_view, load_split
 from .export import export_submission
-from .train import fit, predict
+from .train import fit, predict, score_internal
 
 
 def config_hash(cfg):
@@ -74,17 +74,22 @@ def stage_fit(cfg, run_dir, log):
     t0 = time.time()
     model, hist, best_epoch = fit(cfg, X, y, tr_idx, val_idx, log=log)
     (run_dir / "ckpt").mkdir(exist_ok=True)
+    extra = {}
+    if hasattr(model, "collapse"):  # e-2 MIMO: keep the K-slot net, deploy/predict the collapsed one
+        torch.save(model.state_dict(), run_dir / "ckpt" / "mimo.pt")
+        model, extra = models.get(cfg["model"]).post_fit(model, X, y, val_idx, log, score_internal, predict)
     torch.save(model.state_dict(), run_dir / "ckpt" / "model.pt")
     meta = {"config_hash": config_hash(cfg), "best_epoch": best_epoch, "history": hist,
             "train_seqs": int(len(tr_idx)), "train_seqs_by_split": by_split,
             "val_seqs": int(len(val_idx)), "fit_s": time.time() - t0,
-            "family": model.family}
+            "family": model.family, **extra}
     (run_dir / "train_meta.json").write_text(json.dumps(meta, indent=1))
     return model
 
 
 def load_model(cfg, run_dir, device="cuda"):
-    model = models.get(cfg["model"]).build(cfg)
+    mod = models.get(cfg["model"])
+    model = getattr(mod, "build_deploy", mod.build)(cfg)
     model.load_state_dict(torch.load(run_dir / "ckpt" / "model.pt", map_location="cpu"))
     return model.to(device)
 
