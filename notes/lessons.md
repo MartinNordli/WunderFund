@@ -603,7 +603,7 @@ noise_std with CI, and scope/caveats. Merge or discard duplicates.
     Speckle at 6 epochs is untested, but its 8-epoch result already includes the later-checkpoint benefit.
   - cons-wd-1/-2 run the old 6a73f0a inference path (45.8-46.2 us/row). Training-only changes, so the fast path applies.
 
-### L-20: Width is near-flat around hidden 128 on the 6-epoch gru_innov trunk (96: -0.0046, significant; 160: +0.0007, n.s.), and a 2-member pair of shrunk cores only buys back the shrink penalty. Packing full-size members runs into a cache cliff (3 x 2x128 = 140 us/row). So the seed-ensemble gain (+0.0036) is not deployable as distinct members under the budget
+### L-20: Width is near-flat around hidden 128 on the 6-epoch gru_innov trunk (96: -0.0046, significant; 160: +0.0007, n.s.), and a 2-member pair of shrunk cores only buys back the shrink penalty. Packing full-size members runs into a cache cliff (3 x 2x128 = 140 us/row). So the seed-ensemble gain (+0.0036) is not deployable as distinct members under the budget. Shared-weight members (MIMO K=3, BatchEnsemble K=4) do not deploy it either: splitting one 2x128 weight budget across K members costs each member as much as averaging recovers, so every member-parallel scheme on this fit-limited trunk nets zero
 - Runs (all seed-matched to cons-ep6-1 / cons-ep6-2, 6 epochs, config-only on acdd9be unless noted):
   | run | what | all-rows vs reference | masked | us/row | MB |
   |---|---|---|---|---|---|
@@ -611,6 +611,7 @@ noise_std with CI, and scope/caveats. Merge or discard duplicates.
   | ens-pair96-1 | packed mean of 2x96 s2 + s0 (970f168) | +0.0044 [+0.0031, +0.0058] vs pair96-s2; **-0.0002** vs cons-ep6-1 (no CI) | +0.0015 vs cons-ep6-1 | 42.0 | 1.06 |
   | tuned-h160-1 | hidden 160, s2 | +0.0007 [-0.0014, +0.0028] vs cons-ep6-1 (+0.6 noise_std) | +0.0025 | 39.5 | 1.21 |
   | ens-xo3-1 | packed mean of 3 x 2x128 (8-epoch seeds 2/0/1) | +0.0036 [+0.0015, +0.0055] vs best seed | +0.0042 | **140.6** | 2.51 |
+  | ts-e1-1 | BatchEnsemble K=4 sharing all 2x128 weights, level loss, s2 (8f5ebf0) | +0.0003 [-0.0020, +0.0026] vs cons-level-1 (+0.3 noise_std) | +0.0005 | ~45.5 (1.48 x parent) | 0.96 |
   - Internal val: 2x96 0.4311, 2x128 0.4360, 2x160 0.4361.
   - Not reviewed here: tuned-lr112-1 (2x112 low-rank r64 member) -0.0023 vs cons-level-1 (CI [-0.0046, +0.0000]),
     which matches the 2x96 penalty.
@@ -636,6 +637,19 @@ noise_std with CI, and scope/caveats. Merge or discard duplicates.
     1.5x K=1; runs/probe-jax notes): BatchEnsemble or MIMO-style. MIMO K=3 at H 128 already failed (cons-e2-1,
     -0.0062, heads starved). The distinct-member route is closed under the budget unless members are under
     ~0.65 MB each.
+  - Shared-weight route, closed too (ts-e1-1, idea e-1): BatchEnsemble K=4 on the batch axis of the stock GRU
+    node (per-member input scale + one-hot gate bias on layer 1, inter-layer scale, per-member heads, random-sign
+    init, per-member loss) is +0.0003 [-0.0020, +0.0026] all-rows vs its same-seed parent cons-level-1
+    (+0.3 noise_std), masked +0.0005, units 0.125/0.241/0.469/0.657: -0.0011 / -0.0042 / -0.0006 / +0.0030. The
+    members stay diverse (pairwise rms 0.111 at the end of the anneal, 0.79 of the independent-seed spread
+    0.141), and averaging adds +0.0030 internal val over the mean member. But each member is -0.0024 to -0.0028
+    below the solo parent, so the net is +0.0005 internal val. This is the same zero-sum as the shrunk pair
+    (-0.0046 member, +0.0044 average) and MIMO (members starved): on the fit-limited trunk (L-18) the members pay
+    for their diversity with the shared capacity. Do not fund more K/init/fast-weight variants of e-1 at H 128.
+    A shared core wide enough not to starve the members (H 160 at batch 4: about 1.5 x 39.5 us) breaks the budget.
+  - Batch-K cost on the stock ORT GRU node is about 1.5x K=1. Interleaved same-process pinned A/B
+    (runs/ts-e1-1/timing/ab.py) gives 1.483 trained and 1.497 random-weight, per-rep spread +-0.004. It was
+    measured on the loaded 6248R (1 MB L2), not on the scorer-class CPU, so 45.5 us/row is a projection only.
   - hidden 160 is the only width step that fits (39.5 us/row, 1.21 MB, near the cache knee). It is +0.0007 n.s. on
     one seed. It is worth a second seed only as part of a final full-data model where its masked lean matters. Do
     not fund it as a search-score lever.
@@ -646,3 +660,51 @@ noise_std with CI, and scope/caveats. Merge or discard duplicates.
   - ens-xo3-1 members are 8-epoch models and the others are 6-epoch. The 3-seed gain over the 6-epoch default is
     not measured.
   - The timing menu uses random weights and the ORT core only. The front-end adds about 5 us/row (L-14).
+
+### L-21: Never replace the label with a hindsight teacher's estimate. A strong cross-fitted hindsight teacher (h = 200, WP 0.85) is still a biased estimator of the causal component, and a student trained only on its targets learns that bias as signal (-0.045 search). Gate a teacher on whether its error is orthogonal to causal predictions, not on its hindsight WP
+- Run: cons-d7-1 vs cons-level-1 (seed 2, 6 epochs, level loss 0.5, final checkpoint; input constants and the
+  ONNX graph are identical, so only the training target changed). Isolated causal change: the student's target
+  is T^, its row weight is D^, and it never sees y. T^ and D^ come from a 4-output gru_innov teacher trained on
+  labels delayed by 200 rows and read out at r+200. The teacher is cross-fitted on chain-disjoint fold halves
+  ([1,2] / [0,3,4]).
+- Measured:
+  - search -0.0453 = -39.7 noise_std, paired chain CI [-0.0513, -0.0395]. Masked -0.0325.
+  - Per unit 0.125 / 0.241 / 0.469 / 0.657: -0.051 / -0.060 / -0.061 / -0.052. The loss is uniform, and the
+    0.657 group the idea targeted has no gain.
+  - Internal val -0.047, with a deficit at every epoch.
+- Not a bug. Reviewer checks are in runs/cons-d7-1/review/*.json:
+  - WP(y[r], T^[r+k]) peaks at k = 0..+1 (0.82-0.88), and k = +1 is flat to 2e-4, as expected for a label that
+    is constant on price epochs.
+  - Rolling T^ across sequences gives WP about 0.
+  - Rows < 99 and >= 19800 keep the raw recipe. 99.7-99.9% of the middle rows are replaced. No T^ is NaN where y
+    is finite.
+  - Internal val is not in the student's training set.
+  - Shapes match train_y, there are 5 fold values, and both halves were written.
+- Mechanism, on internal val held out from teacher 0, with |y| weights:
+  - If T^ were the wmse-optimal E_w[y | x_{<=r+200}], then y - T^ would be |y|-orthogonal to any causal
+    prediction.
+  - It is not. Regressing y - T^ on the causal parent gives slope 0.14 / 0.11 (corr 0.12 / 0.09), and T^
+    keeps only 86-89% of y's slope on the parent.
+  - The student is 0.80 x parent + S_perp, where S_perp carries 24% of the student's variance. S_perp
+    correlates +0.21 with the teacher error T^ - y and +0.02 with y.
+  - 0.872 x 0.449 + 0.489 x 0.025 = 0.404 reproduces the student's WP exactly. The whole loss is dilution by
+    teacher error that is predictable from causal inputs.
+  - The variance cut the idea expected is real (the residual is 30% of label variance), but it does not matter.
+    Label noise is not the bottleneck on this trunk, because about 185M rows already average it (L-15).
+- Rules:
+  - Do not train the deployable model on teacher targets that exclude y. That covers hindsight teachers,
+    smoothed labels and pseudo-labels.
+  - Any target-substitution idea must first pass a bias gate on held-out train rows: |slope of (y - T^) on the
+    causal parent| < 0.02, and slope(T^ on parent) / slope(y on parent) within 0.98-1.02.
+  - A high teacher WP (the d-7 stage-0 gate) measures hindsight power, not causal unbiasedness. Do not use it as
+    the gate.
+  - The implementer's follow-up (T^ = parent + a cross-fitted residual teacher) has a low prior given L-15. Fund
+    it only if it passes the gate above.
+- Scope/caveats:
+  - One seed, h = 200 only.
+  - The teacher has the student's 2x128 architecture. It must carry row-r information for 200 steps, which may
+    cause part of the attenuation.
+  - The teachers saw only 40-57% of train.
+  - A larger teacher, a smaller h, or a mixed target (alpha y + (1 - alpha) T^) is untested.
+  - The 0.12 residual corr only measures teacher bias along the parent direction. S_perp shows most of it lies
+    in other causal directions.

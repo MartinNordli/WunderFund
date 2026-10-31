@@ -1,0 +1,108 @@
+{
+ "id": "ts-e1-1",
+ "parent_ids": [
+  "cons-level-1"
+ ],
+ "operator": "mutation",
+ "idea_id": "e-1",
+ "strategy_arm": "tuned_specialist",
+ "hypothesis": "K=4 BatchEnsemble members sharing all 2x128 gru_innov GRU weights (per-member layer-1 input scale + one-hot gate bias, inter-layer scale, per-member heads; stock GRU node at batch K) recover part of the seed-ensemble variance gain at ~1.5x one core's inference cost: >= +0.002 all-rows search vs cons-level-1 at <= 49 us/row projected.",
+ "git_ref": "8f5ebf0abd81c1425ba68ed3de5427bac42ee989",
+ "config_hash": "10ec9ed868ff",
+ "seed": 2,
+ "env_image": "envs/train.sif (torch 2.7.1+cu128); inference envs/infer.sif",
+ "model_family": "rnn_gru",
+ "core_techniques": [
+  "ar1_innovation_inputs",
+  "event_bits",
+  "full_sequence_bptt",
+  "raw_features",
+  "stacked_gru",
+  "wmse_loss",
+  "level_decoupled_loss",
+  "batch_ensemble_k4",
+  "shared_weight_members_batch_axis"
+ ],
+ "train_time_s": 904.8,
+ "internal_val": {
+  "k_avg_final": 0.43859325833580753,
+  "members_final": [
+   0.435594079631772,
+   0.43564139862659923,
+   0.4357258509590662,
+   0.43531440946847844
+  ],
+  "pair_rms_mean_final": 0.11153499285380046,
+  "pair_rms_min_final": 0.10858851671218872,
+  "parent_final": 0.4381
+ },
+ "timing_ratio_vs_parent_graph": 1.483,
+ "parity_max_abs_diff_local": 1.0728836059570312e-05,
+ "be_loss": "member",
+ "search_score": 0.4401282246142234,
+ "search_t0": 0.4364186671913034,
+ "search_t1": 0.4438377820371434,
+ "search_se": 0.012132038679710373,
+ "gain_norm": 0.3025444750973816,
+ "ci_vs_parent": {
+  "cons-level-1": {
+   "mean": 0.00030714159572271197,
+   "lo": -0.001999402564222247,
+   "hi": 0.0026455224928562684,
+   "sd": 0.001165823056175457,
+   "n_boot": 2000,
+   "unit": "group"
+  }
+ },
+ "significant": false,
+ "noise_std": 0.0011418794647257977,
+ "runtime_s": 5915.695781806181,
+ "us_per_row": 107.24472931178752,
+ "peak_mem": 141.62109375,
+ "artifact_mb": 0.8591451644897461,
+ "constraints_ok": false,
+ "constraint_failures": [
+  "projected platform runtime 5916s > 2700s"
+ ],
+ "parity_max_abs_diff": 7.748603820800781e-06,
+ "preds_sha256": {
+  "search": "53955e8913d42ac37d2e8ee5672ef230ecba7bf3d1f6efa4f3a7f171523ef291",
+  "vault": "5de25f5cdc84b861b0c1a6d21878e3d53b949f6a6d08567c6cff085178de7904"
+ },
+ "scored_at": "2026-10-31T12:55:50",
+ "search_mask": "all_required_rows",
+ "search_se_seq": 0.005864901624682328,
+ "search_vault_mix": 0.4962817752607438,
+ "search_by_unit": {
+  "0.12543": {
+   "score": 0.6083551979303748,
+   "t0": 0.6065343928636278,
+   "t1": 0.6101760029971219,
+   "n_seq": 114
+  },
+  "0.24133": {
+   "score": 0.532894118555005,
+   "t0": 0.5137122776339887,
+   "t1": 0.5520759594760213,
+   "n_seq": 101
+  },
+  "0.46854": {
+   "score": 0.39057232559665594,
+   "t0": 0.3859539126347066,
+   "t1": 0.3951907385586053,
+   "n_seq": 400
+  },
+  "0.65687": {
+   "score": 0.2829684926858097,
+   "t0": 0.2859273194228697,
+   "t1": 0.28000966594874976,
+   "n_seq": 455
+  }
+ },
+ "search_masked": 0.5585455409263917,
+ "reviewer_verdict": "accept_with_caveat",
+ "lesson_ids": [
+  "L-20",
+  "L-18"
+ ]
+}

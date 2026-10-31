@@ -76,6 +76,24 @@
     L-17 makes cons-level-1 (6 ep + level loss) the default parent; xo-lvwd-1 is +0.0001 n.s. and 8 epochs.
     Reason for e-1: the only remaining deployable variance lever (shrunk pair closed; K=4 shared core ~1.5x).
     Reviewer (CPU) on the 18 scored runs without a verdict, cons-level-1/2/3 audited fully.
+  - cons-d7-1 (d-7) scored ~14:15: 0.39450, -0.0453 vs cons-level-1 (CI [-0.0513, -0.0395]), masked 0.5255
+    (-0.0325), worse in every unit group. Teacher gate had passed (0.846 vs 0.438). Implementer: teacher biased in
+    the causally predictable part. constraints_ok false = node timing artefact (same graph as parent). SURPRISE
+    (|move| > 0.010): reviewer audit + strategist debrief running; GPU 0 held until both return. KILLED.
+    Delete cache/cons-d7-1/targets.npy (3 GB) after the debrief unless a control-variate follow-up needs it.
+  - ts-e1-1 (e-1 BatchEnsemble K=4) scored ~14:30: 0.44013, +0.0003 vs cons-level-1 (CI [-0.0020, +0.0026]), masked
+    0.5585 (+0.0005), 1.48x the parent's graph (~45.5 us/row projected on the 8470). Members diverse (rms 0.111) but
+    each -0.0026 vs parent; averaging +0.0030 only buys back the sharing cost. KILLED (< +0.002). Shared-weight
+    members do not deliver the seed-ensemble gain: with L-20 the deployable-variance route is closed.
+  - d-7 DEBRIEF (strategist, ~14:45): the label-noise view is falsified in its strong form (teacher explains ~70% of
+    weighted label variance = future move, irreducible causally); an exact control-variate d-7 nets ~0 (nuisance
+    variance adds back what it removes; PPI needs extra unlabelled rows). Do not spend GPU on d-7 variants.
+    Ranked next: (1) data-scaling probe, (2) full-data final fit (human), (3) online lagged recalibration, oracle gate first.
+  - Dispatched ~14:50 (OVERRIDE of select_next, reason: the debrief's ranked diagnostics decide whether the 0.66 route
+    is data (full fit) or nothing on this trunk; neither depends on the pending d-7 audit, so the surprise-rule order
+    is relaxed): dscale-half-1 (GPU 0) / dscale-half-2 (GPU 1) = cons-level-1 recipe on disjoint chain halves, 12
+    epochs (same steps). Read delta = parent - mean(half): >= 0.008 -> full-data retrain is the main route; < 0.004
+    closes the data family. probe-lagcal (CPU) = oracle gate for lag-200 online affine recalibration (kill < +0.003).
   - (old) SESSION STOPPED ~07:00 on the usage limit. RESUME: tuned-lr112-1 (GPU 0) and pp-e5-1 (CPU) implementers were
     still running; check runs/<id>/record.json + writeup.md, then bin/score each (alone), reviewer for the
     killed round-3 runs (cons-e2-1, pp-c9-1, pp-d8-1, con-deny13-1, cons-d6-1). If the 2x112 r64 member penalty
