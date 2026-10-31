@@ -14,9 +14,16 @@ from src.models import gru_innov  # noqa: E402
 
 
 def main():
-    torch.manual_seed(0)
     X = load_split("train")["X"]
-    m = gru_innov.build({"hidden": 32, "layers": 2}).eval()
+    check(X, {"hidden": 32, "layers": 2})
+    check(X, {"hidden": 32, "layers": 2, "proj_rank": 16})  # tuned-lr112-1: low-rank input projection
+    print("ALL OK")
+
+
+def check(X, cfg):
+    print("cfg", cfg)
+    torch.manual_seed(0)
+    m = gru_innov.build(cfg).eval()
     k = m.fit_constants(X, np.arange(40), seed=0)
     T = 400
     xs = [np.asarray(X[i, :T], dtype=np.float32) for i in (5, 7)]
@@ -44,9 +51,13 @@ def main():
     from src.export import export_submission
     with tempfile.TemporaryDirectory() as d:
         export_submission(m, {"model": "gru_innov"}, d)
-        sys.path.insert(0, d)
-        import solution
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(f"solution_{len(cfg)}", os.path.join(d, "solution.py"))
+        solution = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(solution)
         pm = solution.PredictionModel()
+        import onnx
+        print("graph ops", [n.op_type for n in onnx.load(os.path.join(d, "model.onnx")).graph.node])
 
         class DP:
             pass
@@ -61,7 +72,6 @@ def main():
                     worst = max(worst, float(np.abs(p - full[0, t].numpy()).max()))
         print("onnx vs torch max diff", worst)
         assert worst < 1e-4
-    print("ALL OK")
 
 
 if __name__ == "__main__":

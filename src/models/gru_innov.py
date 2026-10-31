@@ -9,6 +9,7 @@ row in numpy (src/solution_innov.py, constants in input_constants.json, previous
 every new seq_ix) and feeds the 227-vector to the ONNX GRU core.
 """
 import json
+import math
 
 import numpy as np
 import torch
@@ -23,14 +24,24 @@ NF = 112
 class InnovGRU(nn.Module):
     family = "rnn_gru"
 
-    def __init__(self, hidden=128, layers=2):
+    def __init__(self, hidden=128, layers=2, proj_rank=None):
         super().__init__()
-        self.hidden, self.layers = hidden, layers
+        self.hidden, self.layers, self.proj_rank = hidden, layers, proj_rank
         self.register_buffer("phi", torch.zeros(NF))
         self.register_buffer("c", torch.zeros(NF))
         self.register_buffer("inv_sigma", torch.ones(NF))
         n_in = 2 * NF + len(EVENT_GROUPS)
-        self.gru = StackedGRU(n_in=n_in, hidden=hidden, layers=layers)
+        # tuned-lr112-1 (C2): optional learned low-rank input projection 227 -> r (linear, no bias)
+        # before the first GRU layer. Off by default (no module, no RNG draw: parent unchanged).
+        # Init: orthonormal rows scaled by sqrt(n_in / r) (norm-preserving in expectation, as a
+        # JL projection), so GRU_0's pre-activation scale at init matches a dense GRU(227 -> H).
+        if proj_rank:
+            self.proj = nn.Linear(n_in, proj_rank, bias=False)
+            nn.init.orthogonal_(self.proj.weight, gain=math.sqrt(n_in / proj_rank))
+        self.gru = StackedGRU(n_in=proj_rank or n_in, hidden=hidden, layers=layers)
+
+    def project(self, inp):
+        return self.proj(inp) if self.proj_rank else inp
 
     def fit_constants(self, X, idx, seed=0):
         k = fit_ar1(X, idx, seed=seed)
@@ -62,7 +73,7 @@ class InnovGRU(nn.Module):
         L = self.layers
         h, prev, seen = state[:L], state[L], state[L + 1]
         inp, prev_seq, seen_seq = self.features(x, prev, seen)
-        pred, new_h = self.gru(inp, h)
+        pred, new_h = self.gru(self.project(inp), h)
         return pred, [*new_h, x[:, -1:], torch.ones_like(seen)]
 
 
@@ -77,7 +88,7 @@ class StepWrapper(nn.Module):
         self.model = model
 
     def forward(self, features, *hidden):
-        pred, new = self.model.gru(features, list(hidden))
+        pred, new = self.model.gru(self.model.project(features), list(hidden))
         return (pred, *new)
 
     def example_inputs(self):
@@ -100,4 +111,4 @@ class StepWrapper(nn.Module):
 
 
 def build(cfg):
-    return InnovGRU(hidden=cfg.get("hidden", 128), layers=cfg.get("layers", 2))
+    return InnovGRU(hidden=cfg.get("hidden", 128), layers=cfg.get("layers", 2), proj_rank=cfg.get("proj_rank"))

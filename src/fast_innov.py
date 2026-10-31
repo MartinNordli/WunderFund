@@ -1,4 +1,5 @@
-"""Lean ONNX core for gru_innov (L-8, L-14): GRU_0 -> ... -> GRU_{L-1} -> MatMul -> Add.
+"""Lean ONNX core for gru_innov (L-8, L-14): [MatMul P ->] GRU_0 -> ... -> GRU_{L-1} -> MatMul -> Add.
+(The optional leading MatMul is the low-rank input projection of proj_rank models, tuned-lr112-1.)
 
 The torch export carries Transpose/Squeeze nodes around every GRU. With seq_len = batch = 1 the
 layer-l Y_h output ([1, 1, H]) is already a valid [seq, batch, H] input for layer l+1, so those nodes
@@ -27,20 +28,30 @@ def read_core(path, nf, groups):
     m = onnx.load(path)
     init = {t.name: numpy_helper.to_array(t) for t in m.graph.initializer}
     grus = [n for n in m.graph.node if n.op_type == "GRU"]
-    mm = next(n for n in m.graph.node if n.op_type == "MatMul")
+    mms = [n for n in m.graph.node if n.op_type == "MatMul"]
+    pm = next((n for n in mms if n.input[0] == "features"), None)  # optional low-rank input projection
+    mm = next(n for n in mms if n is not pm)
     add = next(n for n in m.graph.node if n.op_type == "Add")
     groups = [tuple(g) for g in groups]
     cells = event_cells(groups)
+
+    def remap(A):  # input-feature axis last: event-bit columns -> event cells (zeros for non-groups)
+        assert A.shape[-1] == 2 * nf + len(groups), A.shape
+        zero = np.zeros_like(A[..., :1])
+        cols = [A[..., 2 * nf + groups.index(c):2 * nf + groups.index(c) + 1] if c in groups else zero
+                for c in cells]
+        return np.concatenate([A[..., :2 * nf], *cols], -1).astype(np.float32)
+
     W0 = init[grus[0].input[1]]
-    assert W0.shape[-1] == 2 * nf + len(groups), W0.shape
-    zero = np.zeros_like(W0[..., :1])
-    cols = [W0[..., 2 * nf + groups.index(c):2 * nf + groups.index(c) + 1] if c in groups else zero
-            for c in cells]
-    W0 = np.concatenate([W0[..., :2 * nf], *cols], -1).astype(np.float32)
+    P = None
+    if pm is None:
+        W0 = remap(W0)
+    else:  # P is [n_in, r] (MatMul orientation): remap its rows, layer-0 W stays [.., 3H, r]
+        P = np.ascontiguousarray(remap(init[pm.input[1]].T).T)
     layers = [(W0 if i == 0 else init[g.input[1]], init[g.input[2]], init[g.input[3]], list(g.attribute))
               for i, g in enumerate(grus)]
     bias = next(i for i in add.input if i in init)
-    return layers, init[mm.input[1]], init[bias], m.ir_version
+    return layers, init[mm.input[1]], init[bias], m.ir_version, P
 
 
 def build_graph(cores, n_in, ir_version=8):
@@ -50,8 +61,12 @@ def build_graph(cores, n_in, ir_version=8):
     f32 = TensorProto.FLOAT
     inits, nodes, ins, outs, last = [], [], [], [], []
     j = 0
-    for c, (layers, _, _, _) in enumerate(cores):
+    for c, (layers, _, _, _, P) in enumerate(cores):
         x = "features"
+        if P is not None:  # [1, 1, n_in] x [n_in, r] -> [1, 1, r], a valid [seq, batch, r] GRU input
+            inits.append(numpy_helper.from_array(np.asarray(P, np.float32), f"P{c}"))
+            nodes.append(helper.make_node("MatMul", [x, f"P{c}"], [f"proj{c}"], name=f"proj{c}"))
+            x = f"proj{c}"
         for W, R, B, attrs in layers:
             for k, arr in zip("WRB", (W, R, B)):
                 inits.append(numpy_helper.from_array(np.asarray(arr, np.float32), f"{k}{j}"))
