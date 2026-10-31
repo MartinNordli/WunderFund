@@ -35,13 +35,27 @@
   - Scored the xo-lvwd verification: xo-lvwd-1-rs (s1, full recipe) 0.43768 / masked 0.5579 vs rev-xo-s1
     0.43781 / 0.5583 (-0.0001 / -0.0004); xo-lvwd-2-abl (s0, level loss only, 8 ep) 0.43336 / 0.5557, -0.0056 vs
     xo-lvwd-2 (CI [-0.0094, -0.0022]), -0.0004 vs rev-xo-s0. 3-seed recipe gain vs 8-ep bases +0.0010/+0.0053/
-    -0.0001 (masked +0.0030/+0.0026/-0.0004): not a new best. Reviewer finishing L-17 (background).
+    -0.0001 (masked +0.0030/+0.0026/-0.0004): not a new best. Reviewed accept_with_caveat (all 4), L-17: judge
+    regularisers at the 6-epoch final checkpoint. NEW DEFAULT for gru_innov children/members: 6 epochs + level
+    loss (level_lambda 0.5-1.0, code exp/cons-level-1 ae2e444); DropConnect not default.
   - select_next (2 decisions, both robust_simple; parents cons-ema-1, rev-xo-s0). OVERRIDE of the parents: use the
     cons-ep6-1 recipe (seed 2, 6 ep) on 970f168 instead, since cons-ema-1 = EMA null (L-16) and rev-xo-s0 = weak
     8-epoch draw (L-13). GPU 0 rs-gm4-1 = gm-4 covariate-shift sequence weights (tau 0.5, ESS >= 2000);
     GPU 1 rs-c5-1 = c-5 SAM rho 0.05. Kill: masked gain < +0.003 (gm-4) / < +0.002 (c-5).
   - Ideation round 3 (plateau, 19 since a significant gain): context notes/retrieval/2026-10-31-context.md;
     retrieval brief running.
+  - GPU 1 is BROKEN on this node (CUDA OOM at context creation, 0 MiB used). Only GPU 0 runs; one GPU job at a time
+    (rs-gm4-1 uses ~38 GB). Needs a new allocation or an admin to get 2 GPUs again.
+  - rs-c5-1 (SAM) 0.43634, -0.0024 vs cons-ep6-1 (CI [-0.0044, -0.0005]), masked -0.0002: KILLED (review pending).
+  - Round 3 done: brief + lenses c/d/e/deny in notes/retrieval/2026-10-31-*.jsonl, novelty max cos 0.71 (no judge);
+    c-8 merged into e-2 (both MIMO). Selected: e-2 MIMO, d-6 sentinel hygiene, d-7 hindsight-teacher targets,
+    d-8 output smoothing, c-9 output map, deny-13 episodic cache (low-p pick). Ask human: c-6 (domain tag + LB pair),
+    d-9 / F1.2 (mask-dependence slope test on vault), c-7 (rate guard).
+  - Speed probes (runs/probe-jax/notes.md): JAX dead (~95 us one member); int8 LSTM 0.74x a GRU core;
+    ONE GRU core at batch K=4 costs ~1.5x K=1 -> shared-weight members (e-1/e-5) are affordable, distinct ones are not.
+  - Dispatched ~03:40: cons-e2-1 (MIMO K=3, waits for GPU 0 to free), pp-d8-1 (CPU, output smoothing on
+    cons-level-1), con-deny13-1 (CPU, contrarian arm; select_next parent con-sig3-1 overridden by cons-level-1).
+    New parent for gru_innov children: cons-level-1 (ae2e444, 0.43978 / masked 0.5580).
   - Strategic read: variance levers top out ~+0.004 masked; 0.66 needs ~+0.009 LB. The biggest untested lever is
     aligning training with the scored rows (D6: g-weighting; or is_scored-weighted valid rows in the final
     full-data fit). Re-asked to the human 2026-10-31.
