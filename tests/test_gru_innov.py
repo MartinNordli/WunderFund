@@ -13,20 +13,28 @@ from src.features import innovations_np  # noqa: E402
 from src.models import gru_innov  # noqa: E402
 
 
-def main():
+def main(sentinel=False):
+    print("== sentinel", sentinel)
     torch.manual_seed(0)
     X = load_split("train")["X"]
-    m = gru_innov.build({"hidden": 32, "layers": 2}).eval()
+    m = gru_innov.build({"hidden": 32, "layers": 2, "sentinel": sentinel}).eval()
     k = m.fit_constants(X, np.arange(40), seed=0)
     T = 400
-    xs = [np.asarray(X[i, :T], dtype=np.float32) for i in (5, 7)]
+    seqs = (5, 7)
+    if sentinel:  # sequences whose first rows hold a5/a7 sentinels and toggles
+        cand = [i for i in range(40) if (np.asarray(X[i, :T, 109:112]) <= -5.19).any(0).sum() >= 2]
+        seqs = (cand[0], cand[1])
+    xs = [np.asarray(X[i, :T], dtype=np.float32) for i in seqs]
     with torch.no_grad():
         # 1) front-end vs numpy reference
         st = m.init_state(1, "cpu")
-        f, _, _ = m.features(torch.from_numpy(xs[0])[None], st[2], st[3])
-        ref = innovations_np(xs[0], k["phi"], k["c"], k["sigma"])
-        d1 = float(np.abs(f[0, :, 112:].numpy() - ref).max())
-        print("frontend max diff", d1, "bit rates", ref[:, -3:].mean(0))
+        f, _ = m.assemble(torch.from_numpy(xs[0])[None], st[2], st[3])
+        ref = innovations_np(xs[0], k["phi"], k["c"], k["sigma"], sentinel=sentinel)
+        got = f[0].numpy() if sentinel else f[0, :, 112:].numpy()
+        d1 = float(np.abs(got - ref).max())
+        print("frontend max diff", d1, "bit rates", ref[:, 224:].mean(0) if sentinel else ref[:, -3:].mean(0))
+        if sentinel:
+            print("sentinel cols phi/sigma", k["phi"][109:], k["sigma"][109:])
         assert d1 < 1e-4
         # 2) full-seq torch forward with explicit state carry == one pass (state handoff is causal)
         full, _ = m(torch.from_numpy(xs[0])[None])
@@ -45,8 +53,10 @@ def main():
     with tempfile.TemporaryDirectory() as d:
         export_submission(m, {"model": "gru_innov"}, d)
         sys.path.insert(0, d)
+        sys.modules.pop("solution", None)
         import solution
         pm = solution.PredictionModel()
+        sys.path.remove(d)
 
         class DP:
             pass
@@ -65,4 +75,5 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    main(False)
+    main(True)

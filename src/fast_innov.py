@@ -4,7 +4,8 @@ The torch export carries Transpose/Squeeze nodes around every GRU. With seq_len 
 layer-l Y_h output ([1, 1, H]) is already a valid [seq, batch, H] input for layer l+1, so those nodes
 go. The event-bit input columns are remapped from EVENT_GROUPS (any order) to the contiguous cells
 between their sorted boundaries, with zero weights for cells that are no group, so the solution
-computes all bits with one not_equal + one logical_or.reduceat. pack() puts several such cores
+computes all bits with one not_equal + one logical_or.reduceat. Any n_extra input columns after the
+event bits (the d-6 sentinel bits) are kept, in order, after the cells. pack() puts several such cores
 (seed ensembles sharing the input constants) into one graph with a mean head, so the front-end and
 the ORT call overhead are paid once per row.
 """
@@ -21,7 +22,7 @@ def event_cells(groups):
     return cells
 
 
-def read_core(path, nf, groups):
+def read_core(path, nf, groups, n_extra=0):
     """Torch-exported gru_innov core -> (layers [(W, R, B, attrs)], Wh, bh, ir_version), with the
     first-layer event-bit columns remapped to event_cells(groups)."""
     m = onnx.load(path)
@@ -32,11 +33,12 @@ def read_core(path, nf, groups):
     groups = [tuple(g) for g in groups]
     cells = event_cells(groups)
     W0 = init[grus[0].input[1]]
-    assert W0.shape[-1] == 2 * nf + len(groups), W0.shape
+    ne = 2 * nf + len(groups)
+    assert W0.shape[-1] == ne + n_extra, W0.shape
     zero = np.zeros_like(W0[..., :1])
     cols = [W0[..., 2 * nf + groups.index(c):2 * nf + groups.index(c) + 1] if c in groups else zero
             for c in cells]
-    W0 = np.concatenate([W0[..., :2 * nf], *cols], -1).astype(np.float32)
+    W0 = np.concatenate([W0[..., :2 * nf], *cols, W0[..., ne:]], -1).astype(np.float32)
     layers = [(W0 if i == 0 else init[g.input[1]], init[g.input[2]], init[g.input[3]], list(g.attribute))
               for i, g in enumerate(grus)]
     bias = next(i for i in add.input if i in init)
@@ -81,18 +83,18 @@ def build_graph(cores, n_in, ir_version=8):
     return out
 
 
-def pack(srcs, dst, nf, groups):
+def pack(srcs, dst, nf, groups, n_extra=0):
     """Lean core of one or more torch-exported gru_innov models (same input constants) at dst;
     returns the constants the fast solution needs."""
     cells = event_cells([tuple(g) for g in groups])
-    cores = [read_core(p, nf, groups) for p in srcs]
-    onnx.save(build_graph(cores, 2 * nf + len(cells), cores[0][3]), dst)
+    cores = [read_core(p, nf, groups, n_extra) for p in srcs]
+    onnx.save(build_graph(cores, 2 * nf + len(cells) + n_extra, cores[0][3]), dst)
     return {"event_span": [cells[0][0], cells[-1][1]], "group_starts": [a - cells[0][0] for a, _ in cells]}
 
 
-def leanify(path, nf, groups):
+def leanify(path, nf, groups, n_extra=0):
     """Rewrite model.onnx at `path` in place; returns the constants the fast solution needs."""
-    return pack([path], path, nf, groups)
+    return pack([path], path, nf, groups, n_extra)
 
 
 def main():
@@ -113,8 +115,9 @@ def main():
     sub = out / "submission"
     sub.mkdir(parents=True, exist_ok=True)
     k = consts[0]
+    sp = k.get("sentinel_span")
     k.update(pack([str(r / "submission" / "model.onnx") for r in runs], str(sub / "model.onnx"), NF,
-                  list(EVENT_GROUPS)))
+                  list(EVENT_GROUPS), sp[1] - sp[0] if sp else 0))
     (sub / "input_constants.json").write_text(json.dumps(k))
     shutil.copy(Path(__file__).with_name("solution_innov_fast.py"), sub / "solution.py")
     (out / "preds").mkdir(exist_ok=True)
