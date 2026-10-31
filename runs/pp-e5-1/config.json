@@ -1,0 +1,1 @@
+{"model": "gru_innov", "hidden": 128, "layers": 2, "seed": 2, "epochs": 8, "batch_size": 32, "lr": 0.001, "weight_decay": 0.0, "loss": "wmse", "window": null, "val_seqs": 256, "grad_clip": 1.0, "warmup_frac": 0.05, "speckle_p": 0.15, "col_drop_p": 0.05, "i1vol_drop_p": 0.1}

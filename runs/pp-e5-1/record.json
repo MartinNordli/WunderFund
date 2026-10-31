@@ -1,0 +1,20 @@
+{
+ "id": "pp-e5-1",
+ "parent_ids": ["cons-speckle-1"],
+ "operator": "mutation",
+ "idea_id": "e-5",
+ "strategy_arm": "ensemble",
+ "hypothesis": "Averaging K=4 passes of cons-speckle-1 with fixed constant column/block keep-masks drawn from its training column-dropout distribution (a deterministic random-subspace ensemble on the GRU batch axis) beats its unmasked prediction by >= +0.002 all-rows and masked.",
+ "status": "FAILED",
+ "failure": "stage-0 gate: cross-fitted internal-val gain -0.00379 (select on A, eval on B) and -0.00002 (select on B, eval on A); best in-sample set gain on all 256 val seqs +0.00020; gate needs >= +0.002",
+ "git_ref": "06111bf9d5a47a2d24947698012973a470138a2d",
+ "config_hash": "daa3af571e22",
+ "config_hash_note": "no training, so no train_meta.json; config.json is byte-identical to cons-speckle-1's, whose train_meta config_hash this is",
+ "seed": 2,
+ "env_image": "envs/train.sif (torch 2.7.1, CPU only, 4 threads); inference envs/infer.sif",
+ "model_family": "rnn_gru",
+ "core_techniques": ["test_time_mask_ensemble", "random_subspace", "batch_axis_ensemble", "ar1_innovation_inputs", "event_bits", "stacked_gru"],
+ "train_time_s": 0,
+ "stage0_cpu_predict_s": 919,
+ "stage0": "runs/pp-e5-1/stage0/stage0.json"
+}
