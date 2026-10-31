@@ -128,8 +128,10 @@ class BatchLoader:
     step alignment information via the returned start offsets.
     """
 
-    def __init__(self, X, y, idx, batch_size, shuffle=True, seed=0, window=None, prefetch=3):
+    def __init__(self, X, y, idx, batch_size, shuffle=True, seed=0, window=None, prefetch=3,
+                 return_idx=False):
         self.X, self.y, self.idx = X, y, np.asarray(idx)
+        self.return_idx = return_idx  # also yield the (sorted) sequence indices of each batch
         self.bs, self.shuffle, self.window = batch_size, shuffle, window
         self.rng = np.random.default_rng(seed)
         self.prefetch = prefetch
@@ -148,7 +150,7 @@ class BatchLoader:
                 s, sl = 0, slice(None)
             X = np.ascontiguousarray(self.X[b, sl])
             y = np.ascontiguousarray(self.y[b, sl]) if self.y is not None else None
-            yield X, y, s
+            yield (X, y, s, b) if self.return_idx else (X, y, s)
 
     def __iter__(self):
         q = queue.Queue(self.prefetch)

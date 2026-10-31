@@ -71,8 +71,18 @@ def stage_fit(cfg, run_dir, log):
         X, y = tr["X"], tr["y"]
         tr_idx, val_idx = split_indices(cfg, tr["folds"])
         by_split = {"train": int(len(tr_idx))}
+    seq_w = None
+    if cfg.get("seq_weights"):  # gm-4: per-train-sequence loss weights (train_ids order, features only)
+        if cfg.get("full_labels") is not None:
+            raise RuntimeError("seq_weights are defined for the train split only")
+        seq_w = np.load(cfg["seq_weights"]).astype(np.float32)
+        assert seq_w.shape == (len(tr["folds"]),), seq_w.shape
+        seq_w = seq_w / seq_w[tr_idx].mean()
+        ww = seq_w[tr_idx].astype(np.float64)
+        log({"seq_weights": cfg["seq_weights"], "mean": float(ww.mean()), "min": float(ww.min()),
+             "max": float(ww.max()), "ess": float(ww.sum() ** 2 / (ww * ww).sum()), "n": int(len(ww))})
     t0 = time.time()
-    model, hist, best_epoch = fit(cfg, X, y, tr_idx, val_idx, log=log)
+    model, hist, best_epoch = fit(cfg, X, y, tr_idx, val_idx, log=log, seq_w=seq_w)
     (run_dir / "ckpt").mkdir(exist_ok=True)
     torch.save(model.state_dict(), run_dir / "ckpt" / "model.pt")
     meta = {"config_hash": config_hash(cfg), "best_epoch": best_epoch, "history": hist,
@@ -132,8 +142,9 @@ def main():
         cfg = {**cfg, "epochs": 1, "max_train_seqs": cfg.get("probe_seqs", 64), "val_seqs": 32}
         tr = load_split("train")
         tr_idx, val_idx = split_indices(cfg, tr["folds"])
+        sw = np.load(cfg["seq_weights"]).astype(np.float32) if cfg.get("seq_weights") else None
         t0 = time.time()
-        fit(cfg, tr["X"], tr["y"], tr_idx, val_idx, log=log)
+        fit(cfg, tr["X"], tr["y"], tr_idx, val_idx, log=log, seq_w=sw)
         log(f"probe ok in {time.time() - t0:.0f}s")
         return
     model = None
