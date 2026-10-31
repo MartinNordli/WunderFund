@@ -1,0 +1,101 @@
+{
+ "id": "cons-e2-1",
+ "parent_ids": [
+  "cons-level-1"
+ ],
+ "operator": "mutation",
+ "idea_id": "e-2",
+ "strategy_arm": "conservative",
+ "hypothesis": "A 2x128 gru_innov trained MIMO-style (K=3 input slots of independently drawn sequences, K heads, input repetition rho 0.4) and collapsed to a plain 227-input GRU (summed layer-1 input blocks, mean head) beats cons-level-1 by >= +0.002 all-rows search and masked, because the hidden state hosts K near-independent subnetworks (an ensemble at single-model cost).",
+ "git_ref": "c33b75447a1fdc8d02841766fcb56f9823eea6e4",
+ "config_hash": "f429f9cea6cf",
+ "seed": 2,
+ "env_image": "envs/train.sif (torch 2.7.1+cu128); inference envs/infer.sif",
+ "model_family": "rnn_gru",
+ "core_techniques": [
+  "ar1_innovation_inputs",
+  "event_bits",
+  "full_sequence_bptt",
+  "raw_features",
+  "stacked_gru",
+  "wmse_loss",
+  "level_decoupled_loss",
+  "mimo_superposed_members",
+  "export_time_weight_collapse"
+ ],
+ "train_time_s": 1662.5,
+ "internal_val": {
+  "collapsed_final": 0.43074112423623145,
+  "mimo_mean_head_final": 0.4307411250364674,
+  "heads_final": [
+   0.4291390121883866,
+   0.4279991582792495,
+   0.4281084432595452
+  ],
+  "parent_final": 0.4381048959876087,
+  "collapse_parity_max_abs": 1.430511474609375e-06
+ },
+ "selfcheck_us_per_row": 81.4,
+ "selfcheck_parent_same_time_us_per_row": 77.4,
+ "search_score": 0.4336225751762556,
+ "search_t0": 0.4304182409823556,
+ "search_t1": 0.43682690937015556,
+ "search_se": 0.012170708279465094,
+ "gain_norm": -5.3947726576965325,
+ "ci_vs_parent": {
+  "cons-level-1": {
+   "mean": -0.006176376287425564,
+   "lo": -0.009163618164873157,
+   "hi": -0.0032693754457816487,
+   "sd": 0.0014926766154659086,
+   "n_boot": 2000,
+   "unit": "group"
+  }
+ },
+ "significant": false,
+ "noise_std": 0.0011418794647257977,
+ "runtime_s": 4260.845544173568,
+ "us_per_row": 77.2435444756411,
+ "peak_mem": 141.8671875,
+ "artifact_mb": 0.8415260314941406,
+ "constraints_ok": false,
+ "constraint_failures": [
+  "projected platform runtime 4261s > 2700s"
+ ],
+ "parity_max_abs_diff": 5.561858415603638e-06,
+ "preds_sha256": {
+  "search": "75002362b89a5d4b74442357a7d611acab37b2cbb6b632e00a9caaa871d03bc1",
+  "vault": "33690df803e53ea54578aebddebb49d75983e4a7a7eceb396afe6b7744b8ec2e"
+ },
+ "scored_at": "2026-10-31T02:14:56",
+ "search_mask": "all_required_rows",
+ "search_se_seq": 0.00577326829620613,
+ "search_vault_mix": 0.490277648337909,
+ "search_by_unit": {
+  "0.12543": {
+   "score": 0.6027452880744875,
+   "t0": 0.6002706112122103,
+   "t1": 0.6052199649367647,
+   "n_seq": 114
+  },
+  "0.24133": {
+   "score": 0.5226063896548434,
+   "t0": 0.5086157693180091,
+   "t1": 0.5365970099916778,
+   "n_seq": 101
+  },
+  "0.46854": {
+   "score": 0.3814689234343991,
+   "t0": 0.37718783145492113,
+   "t1": 0.385750015413877,
+   "n_seq": 400
+  },
+  "0.65687": {
+   "score": 0.27617650369541513,
+   "t0": 0.2793033320079904,
+   "t1": 0.2730496753828398,
+   "n_seq": 455
+  }
+ },
+ "search_masked": 0.5540714528121353
+}

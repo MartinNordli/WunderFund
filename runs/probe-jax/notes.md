@@ -16,3 +16,9 @@ batchk.py (e-1/e-5 premise: ONE 2x128 GRU core at batch K, shared weights, + Mul
   K=1/2/4/8: 41.8 / 50.3 / 61.7 / 98.0 us/row here (~2.0x the 8470) -> 8470 est. ~21 / 25 / 31 / 49 core.
   -> the batch axis is cheap: K=4 views of one weight set cost ~1.5x one view. Go for e-1/e-5-style members
      (K=4 total ~37 us/row local with front-end). Distinct-weight members still pay full bytes.
+
+pair.py (two DISTINCT-weight 2xH members in one graph, optional low-rank input x@[P1|P2] -> Split), this node:
+  one_h128 44.6 (0.90 MB) | one_h128_r64 33.2 (0.72) | pair_h96 80.5 (1.14) | pair_h112_r64 81.1 (1.15) |
+  pair_h112 106.4 (1.46) | pair_h128_r64 104.9 (1.44) | pair_h128_r96 114.4 (1.59) | pair_h128 122.8 (1.80)
+  This node has 1 MB L2/core (8470: 2 MB), so the cliff comes earlier here; 8470 refs: pair_h96 31.6, pair_h128 56.6.
+  -> pair_h112_r64 has pair_h96's bytes (~31.6 us core on the 8470 expected). Member-quality test: tuned-lr112-1.
