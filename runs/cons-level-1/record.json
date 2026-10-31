@@ -1,0 +1,85 @@
+{
+ "id": "cons-level-1",
+ "parent_ids": [
+  "cons-ep6-1"
+ ],
+ "operator": "mutation",
+ "idea_id": "d-3",
+ "strategy_arm": "conservative",
+ "hypothesis": "Adding a within-sequence (level-removed) |y|-weighted squared-error term with lambda 0.5 to wmse keeps the population optimum but shifts trunk effort from per-sequence level to within-sequence direction, which transfers across periods: masked search gain >= +0.002 vs cons-ep6-1 without losing > 0.004 on all rows.",
+ "git_ref": "ae2e444d5435547ac791b4c7e75258353c2e00dc",
+ "config_hash": "5caf9e7ea2bc",
+ "seed": 2,
+ "env_image": "envs/train.sif (torch 2.7.1+cu128); inference envs/infer.sif",
+ "model_family": "rnn_gru",
+ "core_techniques": [
+  "ar1_innovation_inputs",
+  "event_bits",
+  "full_sequence_bptt",
+  "raw_features",
+  "stacked_gru",
+  "wmse_loss",
+  "level_decoupled_loss"
+ ],
+ "train_time_s": 317.3,
+ "search_score": 0.43978275529094346,
+ "search_t0": 0.435411747161373,
+ "search_t1": 0.4441537634205139,
+ "search_se": 0.012340970566695053,
+ "gain_norm": 0.9140874130396858,
+ "ci_vs_parent": {
+  "cons-ep6-1": {
+   "mean": 0.0010751564869486937,
+   "lo": -0.00047679906951909325,
+   "hi": 0.00260307736666649,
+   "sd": 0.0007774318805535666,
+   "n_boot": 2000,
+   "unit": "group"
+  }
+ },
+ "significant": false,
+ "noise_std": 0.0011418794647257977,
+ "runtime_s": 1693.9834871198748,
+ "us_per_row": 30.708671573665924,
+ "peak_mem": 143.37890625,
+ "artifact_mb": 0.8403406143188477,
+ "constraints_ok": true,
+ "constraint_failures": [],
+ "parity_max_abs_diff": 8.52346420288086e-06,
+ "preds_sha256": {
+  "search": "aa35a615b4eeecad3b08059f125d69ae4b4625f557ae9a54f86117edacf973d2",
+  "vault": "5e2ede8227a351f86dee96818843b14124a47690ae19101d50b43d3f5c586966"
+ },
+ "scored_at": "2026-10-28T15:55:26",
+ "search_mask": "all_required_rows",
+ "search_se_seq": 0.005955139784554609,
+ "search_vault_mix": 0.4964500710242319,
+ "search_by_unit": {
+  "0.12543": {
+   "score": 0.609498068814194,
+   "t0": 0.6090120175068131,
+   "t1": 0.609984120121575,
+   "n_seq": 114
+  },
+  "0.24133": {
+   "score": 0.5371016871277957,
+   "t0": 0.517288607031961,
+   "t1": 0.5569147672236304,
+   "n_seq": 101
+  },
+  "0.46854": {
+   "score": 0.39115276930073273,
+   "t0": 0.38511736259599094,
+   "t1": 0.39718817600547446,
+   "n_seq": 400
+  },
+  "0.65687": {
+   "score": 0.27993081443332424,
+   "t0": 0.2823549461053484,
+   "t1": 0.2775066827613,
+   "n_seq": 455
+  }
+ },
+ "search_masked": 0.5580226404713823,
+ "split_version": 2
+}

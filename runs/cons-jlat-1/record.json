@@ -1,0 +1,84 @@
+{
+ "id": "cons-jlat-1",
+ "parent_ids": [
+  "cons-ep6-1"
+ ],
+ "operator": "mutation",
+ "idea_id": "d-1",
+ "strategy_arm": "conservative",
+ "hypothesis": "A train-only joint (k0,k1) tick-lattice CE auxiliary (lambda 0.3, |clip y|-weighted) on the layer-2 GRU state for the 0.469/0.657 unit groups gives the trunk the spread-state/direction coupling that per-target marginals cannot. Expected 0.657-group search delta >= +0.005 and masked >= +0.002 vs cons-ep6-1, with no other group down by > 0.005. Kill if 0.657 delta < +0.005 AND masked delta < +0.002, or any other group drops by > 0.005.",
+ "git_ref": "e6f743a735b07dfecfef71bf36a8ac7f303505b7",
+ "config_hash": "5ec865fcedf4",
+ "seed": 2,
+ "env_image": "envs/train.sif (torch 2.7.1+cu128); inference envs/infer.sif",
+ "model_family": "rnn_gru",
+ "core_techniques": [
+  "stacked_gru",
+  "ar1_innovation_inputs",
+  "event_bits",
+  "wmse_loss",
+  "full_sequence_bptt",
+  "joint_tick_lattice_aux_ce (train-only)"
+ ],
+ "train_time_s": 327.3,
+ "search_score": 0.43775759416618076,
+ "search_t0": 0.433963341171121,
+ "search_t1": 0.4415518471612406,
+ "search_se": 0.012100365501862824,
+ "gain_norm": -0.8594457726621909,
+ "ci_vs_parent": {
+  "cons-ep6-1": {
+   "mean": -0.0009731312411505376,
+   "lo": -0.0031152855081447604,
+   "hi": 0.0012026455089575354,
+   "sd": 0.0011059430441203637,
+   "n_boot": 2000,
+   "unit": "group"
+  }
+ },
+ "significant": false,
+ "noise_std": 0.0011418794647257977,
+ "runtime_s": 1734.9210978736867,
+ "us_per_row": 31.45099113753531,
+ "peak_mem": 143.34765625,
+ "artifact_mb": 0.8402481079101562,
+ "constraints_ok": true,
+ "constraint_failures": [],
+ "parity_max_abs_diff": 9.700655937194824e-06,
+ "preds_sha256": {
+  "search": "5d010db6beb53ef93296774e925d72a9784eb10a357580933b3e0ca7db2ba4ad",
+  "vault": "0c2edf6c202805b38d54b35f40fdf1d5cf31acf4c581ad49362c878c61b9ceb3"
+ },
+ "scored_at": "2026-10-28T15:57:12",
+ "search_mask": "all_required_rows",
+ "search_se_seq": 0.00587234624679531,
+ "search_vault_mix": 0.4941728774713937,
+ "search_by_unit": {
+  "0.12543": {
+   "score": 0.6076987572802554,
+   "t0": 0.6075429834862974,
+   "t1": 0.6078545310742133,
+   "n_seq": 114
+  },
+  "0.24133": {
+   "score": 0.5282591599448689,
+   "t0": 0.5111190632561212,
+   "t1": 0.5453992566336168,
+   "n_seq": 101
+  },
+  "0.46854": {
+   "score": 0.38677803637255015,
+   "t0": 0.38073801384436834,
+   "t1": 0.3928180589007319,
+   "n_seq": 400
+  },
+  "0.65687": {
+   "score": 0.28111383369302023,
+   "t0": 0.2845678146884248,
+   "t1": 0.2776598526976156,
+   "n_seq": 455
+  }
+ },
+ "search_masked": 0.5568049708288061,
+ "split_version": 2
+}

@@ -1,0 +1,87 @@
+{
+ "id": "xo-lvwd-1-rs",
+ "parent_ids": [
+  "xo-lvwd-1"
+ ],
+ "operator": "mutation",
+ "idea_id": "d-3+adj-5",
+ "strategy_arm": "verification",
+ "split_version": 2,
+ "hypothesis": "Reviewer seed rerun of the xo-lvwd recipe (gru_innov 2x128, wmse, 8 epochs, level-decoupled loss lambda 1.0 + recurrent DropConnect 0.25 + locked dropout 0.1) with seed 1. Compare with the same-seed 8-epoch base rev-xo-s1 (0.43781). It gives the third seed of the recipe: does the stacked gain (+0.0011 s2, +0.0053 s0 vs the 8-epoch bases) replicate, and does the seed spread shrink?",
+ "git_ref": "430bc1cd81a216a864ac7ab0a2c5b1494db45ff2",
+ "seed": 1,
+ "env_image": "envs/train.sif (torch 2.7.1+cu128); inference envs/infer.sif",
+ "model_family": "rnn_gru",
+ "core_techniques": [
+  "ar1_innovation_inputs",
+  "event_bits",
+  "full_sequence_bptt",
+  "raw_features",
+  "stacked_gru",
+  "wmse_loss",
+  "level_decoupled_loss",
+  "recurrent_dropconnect"
+ ],
+ "provenance_note": "Launched by the reviewer on GPU 0 from wt/xo-lvwd-1 (clean, HEAD 430bc1c) via 'env -C'. Config = runs/xo-lvwd-1/config.json with only the seed changed (2 -> 1).",
+ "search_score": 0.4376763953324293,
+ "search_t0": 0.433482958511102,
+ "search_t1": 0.4418698321537565,
+ "search_se": 0.01237814469291656,
+ "gain_norm": -1.9098340514927838,
+ "ci_vs_parent": {
+  "xo-lvwd-1": {
+   "mean": -0.0021761762539446857,
+   "lo": -0.004035350855910069,
+   "hi": -0.00038274736892308334,
+   "sd": 0.0009535851073553802,
+   "n_boot": 2000,
+   "unit": "group"
+  }
+ },
+ "significant": false,
+ "noise_std": 0.0011418794647257977,
+ "runtime_s": 4057.232722254725,
+ "us_per_row": 73.55142415908631,
+ "peak_mem": 142.11328125,
+ "artifact_mb": 0.841069221496582,
+ "constraints_ok": false,
+ "constraint_failures": [
+  "projected platform runtime 4057s > 2700s"
+ ],
+ "parity_max_abs_diff": 1.1175870895385742e-05,
+ "preds_sha256": {
+  "search": "f4edc68fe7ff989ecc0d3eac5830b41a738e4b69f1dd57fa9249056ff92f37e4",
+  "vault": "2d6ed5e7367ba985c962b6912df802e3cfac032a85dbf7a446ff8ddf3322ffa7"
+ },
+ "scored_at": "2026-10-31T01:08:18",
+ "search_mask": "all_required_rows",
+ "search_se_seq": 0.00603312059426107,
+ "search_vault_mix": 0.494997067247949,
+ "search_by_unit": {
+  "0.12543": {
+   "score": 0.610467009872385,
+   "t0": 0.6059266838049016,
+   "t1": 0.6150073359398684,
+   "n_seq": 114
+  },
+  "0.24133": {
+   "score": 0.5339384625324721,
+   "t0": 0.5139875680484457,
+   "t1": 0.5538893570164984,
+   "n_seq": 101
+  },
+  "0.46854": {
+   "score": 0.3864208185299516,
+   "t0": 0.38082883611507645,
+   "t1": 0.39201280094482677,
+   "n_seq": 400
+  },
+  "0.65687": {
+   "score": 0.27823773862343143,
+   "t0": 0.28166144485911326,
+   "t1": 0.2748140323877496,
+   "n_seq": 455
+  }
+ },
+ "search_masked": 0.5579262697941398
+}

@@ -27,6 +27,24 @@
   ratio seen so far), or when the comparison is needed. xo-gm1-sig4-1 (expected ~0.654) is not submitted.
 
 ## Running
+- 2026-10-31 session (Slurm 25849720, idun-07-06: 2 x A100 40GB, shared Xeon Gold 6248R, load ~20).
+  HUMAN GOAL (2026-10-31): keep looping without stopping until a candidate has expected LB >= 0.66.
+  TIMING CAVEAT: this node's CPU is ~2.4x slower than the 8470 reference, so bin/score us_per_row/constraints are
+  invalid here (same-graph models: 73-74 vs 30.5 us/row). Training-only changes inherit their parent's timing;
+  anything with a new inference graph must be re-timed on an 8470 node (or calibrated) before it ships.
+  - Scored the xo-lvwd verification: xo-lvwd-1-rs (s1, full recipe) 0.43768 / masked 0.5579 vs rev-xo-s1
+    0.43781 / 0.5583 (-0.0001 / -0.0004); xo-lvwd-2-abl (s0, level loss only, 8 ep) 0.43336 / 0.5557, -0.0056 vs
+    xo-lvwd-2 (CI [-0.0094, -0.0022]), -0.0004 vs rev-xo-s0. 3-seed recipe gain vs 8-ep bases +0.0010/+0.0053/
+    -0.0001 (masked +0.0030/+0.0026/-0.0004): not a new best. Reviewer finishing L-17 (background).
+  - select_next (2 decisions, both robust_simple; parents cons-ema-1, rev-xo-s0). OVERRIDE of the parents: use the
+    cons-ep6-1 recipe (seed 2, 6 ep) on 970f168 instead, since cons-ema-1 = EMA null (L-16) and rev-xo-s0 = weak
+    8-epoch draw (L-13). GPU 0 rs-gm4-1 = gm-4 covariate-shift sequence weights (tau 0.5, ESS >= 2000);
+    GPU 1 rs-c5-1 = c-5 SAM rho 0.05. Kill: masked gain < +0.003 (gm-4) / < +0.002 (c-5).
+  - Ideation round 3 (plateau, 19 since a significant gain): context notes/retrieval/2026-10-31-context.md;
+    retrieval brief running.
+  - Strategic read: variance levers top out ~+0.004 masked; 0.66 needs ~+0.009 LB. The biggest untested lever is
+    aligning training with the scored rows (D6: g-weighting; or is_scored-weighted valid rows in the final
+    full-data fit). Re-asked to the human 2026-10-31.
 - 2026-10-28 session (Slurm 25812517, 2 x H100 free). Scored: rev-xo-s0 0.43373 (+0.0025 vs rev-gm1-s0, CI
   [-0.0017, +0.0065]), rev-xo-s1 0.43781 (+0.0086, CI [+0.0054, +0.0115]), agg-sig2-1 0.43154 (~+0.0003 vs
   cons-gm1-1, CI [-0.0035, +0.0040]): sig-2 KILLED (event +0.004 / quiet-stretch -0.004 cancel; reviewer running).
@@ -109,6 +127,15 @@
   Round 2 so far: 8 nulls (distill, EMA, h160, pair96, wdrop, speckle, futy, + c-4/d-2 CPU kills).
 - Dispatched ~16:45: GPU 0 cons-level-1 (d-3 level-decoupled loss, lambda 0.5), GPU 1 cons-jlat-1 (d-1 joint
   lattice aux CE 0.3 for the 0.469/0.657 groups); both 6 epochs vs cons-ep6-1, judged on masked / 0.657 group.
+- d-3 (level-decoupled loss): cons-level-1 (lambda 0.5, s2) +0.0011 (CI [-0.0005, +0.0026]), masked +0.0014;
+  cons-level-2 (0.5, s0 vs cons-ep6-2) +0.0005, masked +0.0008; cons-level-3 (1.0, s2) +0.0006, masked +0.0021.
+  Small, consistent, below kill line. d-1 cons-jlat-1 -0.0010: KILLED.
+- Near-miss stack test ~17:40: xo-lvwd-1 (s2, GPU 0) and xo-lvwd-2 (s0, GPU 1) = level loss 1.0 + recurrent DropConnect
+  0.25 + locked 0.1, 8 epochs (exp/xo-lvwd-1 430bc1c = cons-level-1 merged with cons-wdrop-1), vs xo-gm1-sig4-1 / rev-xo-s0.
+  RESULT: xo-lvwd-1 0.43986 (+0.0011 vs xo, CI [-0.0014, +0.0036]), masked 0.5596 (+0.0030); xo-lvwd-2 0.43894
+  (+0.0053 vs rev-xo-s0, CI [+0.0019, +0.0093], significant), masked 0.5584 (+0.0026). Seed gap 0.0009 (was 0.005).
+  First consistent masked gain of round 2 (~+0.0028 on both seeds). Candidate new best: reviewer running with seed 1
+  verification (GPU 0) and possibly an ablation (GPU 1).
 - (done) GPU 1 (~16:10): cons-futy-1 = brief D1 future-y aux heads (h 25/50/100/200, lambda 0.5), 6 epochs vs cons-ep6-1.
 - GPU 0 now (~15:55): cons-speckle-1 = adj-3 speckled input masking p 0.15 + column dropout, 8 epochs, vs xo-gm1-sig4-1.
 - (done) GPU 0: pair96-s2 then pair96-s0 (gru_innov hidden 96, 6 epochs, config-only from acdd9be), then pack with

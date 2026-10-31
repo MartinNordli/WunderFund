@@ -1,0 +1,86 @@
+{
+ "id": "xo-lvwd-2-abl",
+ "parent_ids": [
+  "xo-lvwd-2"
+ ],
+ "operator": "mutation",
+ "idea_id": "d-3+adj-5",
+ "strategy_arm": "verification",
+ "split_version": 2,
+ "hypothesis": "Reviewer ablation of xo-lvwd-2 (seed 0): DropConnect and locked dropout are removed (weight_drop 0, locked_drop 0), and the level-decoupled loss lambda 1.0 at 8 epochs is kept. vs xo-lvwd-2 this isolates the dropout component at seed 0. vs rev-xo-s0 it isolates the level loss at 8 epochs. It tests whether the seed-0 gain needs the regulariser that moves the best epoch from 5 to 7-8 (annealed checkpoint), or whether the level loss carries it.",
+ "git_ref": "430bc1cd81a216a864ac7ab0a2c5b1494db45ff2",
+ "seed": 0,
+ "env_image": "envs/train.sif (torch 2.7.1+cu128); inference envs/infer.sif",
+ "model_family": "rnn_gru",
+ "core_techniques": [
+  "ar1_innovation_inputs",
+  "event_bits",
+  "full_sequence_bptt",
+  "raw_features",
+  "stacked_gru",
+  "wmse_loss",
+  "level_decoupled_loss"
+ ],
+ "provenance_note": "Launched by the reviewer on GPU 1 from wt/xo-lvwd-1 (clean, HEAD 430bc1c) via 'env -C'. Config = runs/xo-lvwd-2/config.json with weight_drop 0.25 -> 0.0 and locked_drop 0.1 -> 0.0 only. With both at 0, StackedGRU takes the plain nn.GRU path (same code as the exp/cons-level-1 base).",
+ "search_score": 0.43335616233977003,
+ "search_t0": 0.4291431283227526,
+ "search_t1": 0.4375691963567875,
+ "search_se": 0.01276406361928854,
+ "gain_norm": -4.893768623590834,
+ "ci_vs_parent": {
+  "xo-lvwd-2": {
+   "mean": -0.005580087290963982,
+   "lo": -0.009422822886512005,
+   "hi": -0.0021661894933500767,
+   "sd": 0.001884540248019468,
+   "n_boot": 2000,
+   "unit": "group"
+  }
+ },
+ "significant": false,
+ "noise_std": 0.0011418794647257977,
+ "runtime_s": 4103.8272879516235,
+ "us_per_row": 74.39723393763416,
+ "peak_mem": 141.56640625,
+ "artifact_mb": 0.8411741256713867,
+ "constraints_ok": false,
+ "constraint_failures": [
+  "projected platform runtime 4104s > 2700s"
+ ],
+ "parity_max_abs_diff": 2.2232532501220703e-05,
+ "preds_sha256": {
+  "search": "c5c767d05b62dc69b4ed47482ff098d1344b44869247dc6cef72ccc293338c8c",
+  "vault": "7fe3716743265bb6a30f532e32176b0cc0d2b7427bcd0ef513567a7331ffe065"
+ },
+ "scored_at": "2026-10-31T01:09:04",
+ "search_mask": "all_required_rows",
+ "search_se_seq": 0.006365511441495019,
+ "search_vault_mix": 0.49107804298246294,
+ "search_by_unit": {
+  "0.12543": {
+   "score": 0.6049883233566824,
+   "t0": 0.6006286951464486,
+   "t1": 0.6093479515669162,
+   "n_seq": 114
+  },
+  "0.24133": {
+   "score": 0.5332992210164953,
+   "t0": 0.5164846816298503,
+   "t1": 0.5501137604031402,
+   "n_seq": 101
+  },
+  "0.46854": {
+   "score": 0.38104781992786846,
+   "t0": 0.3779074152149496,
+   "t1": 0.38418822464078733,
+   "n_seq": 400
+  },
+  "0.65687": {
+   "score": 0.273144401408437,
+   "t0": 0.2747571860838152,
+   "t1": 0.2715316167330588,
+   "n_seq": 455
+  }
+ },
+ "search_masked": 0.5557119685160817
+}

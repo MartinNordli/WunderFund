@@ -1,0 +1,87 @@
+{
+ "env_image": "envs/train.sif (torch 2.7.1+cu128); inference envs/infer.sif",
+ "model_family": "rnn_gru",
+ "core_techniques": [
+  "ar1_innovation_inputs",
+  "event_bits",
+  "full_sequence_bptt",
+  "raw_features",
+  "stacked_gru",
+  "wmse_loss",
+  "level_decoupled_loss"
+ ],
+ "git_ref": "ae2e444d5435547ac791b4c7e75258353c2e00dc",
+ "idea_id": "d-3",
+ "operator": "mutation",
+ "id": "cons-level-2",
+ "parent_ids": [
+  "cons-ep6-2"
+ ],
+ "split_version": 2,
+ "strategy_arm": "verification",
+ "seed": 0,
+ "config_hash": "d941fb819a8e",
+ "train_time_s": null,
+ "created_at": 1793203064.14866,
+ "hypothesis": "d-3 level-decoupled loss, lambda 0.5, seed 0: replicate/dose check of cons-level-1 (+0.0011 search, +0.0014 masked).",
+ "provenance_note": "Config-only run by the orchestrator with the code of exp/cons-level-1 (ae2e444) via env -C.",
+ "search_score": 0.4377627332709259,
+ "search_t0": 0.4341642312370358,
+ "search_t1": 0.441361235304816,
+ "search_se": 0.012325115081318377,
+ "gain_norm": 0.44780554413916795,
+ "ci_vs_parent": {
+  "cons-ep6-2": {
+   "mean": 0.0005347595109345787,
+   "lo": -0.000585410424164845,
+   "hi": 0.0016434102921702067,
+   "sd": 0.0005624245131032039,
+   "n_boot": 2000,
+   "unit": "group"
+  }
+ },
+ "significant": false,
+ "noise_std": 0.0011418794647257977,
+ "runtime_s": 1706.594095682073,
+ "us_per_row": 30.937443085713312,
+ "peak_mem": 143.42578125,
+ "artifact_mb": 0.8405017852783203,
+ "constraints_ok": true,
+ "constraint_failures": [],
+ "parity_max_abs_diff": 9.804964065551758e-06,
+ "preds_sha256": {
+  "search": "0f89579e85782b4a9cce387c3a29e0f90c2982e30722ee8d7b421d996315fabb",
+  "vault": "4169153e9abd0c80ccf0cb5d716c3c3309530740dd6314601ed1c65de465d7ed"
+ },
+ "scored_at": "2026-10-28T16:01:43",
+ "search_mask": "all_required_rows",
+ "search_se_seq": 0.005974416743290395,
+ "search_vault_mix": 0.4944856975188062,
+ "search_by_unit": {
+  "0.12543": {
+   "score": 0.6076748854700315,
+   "t0": 0.604185148252943,
+   "t1": 0.6111646226871199,
+   "n_seq": 114
+  },
+  "0.24133": {
+   "score": 0.5315334458966213,
+   "t0": 0.5136074051353562,
+   "t1": 0.5494594866578865,
+   "n_seq": 101
+  },
+  "0.46854": {
+   "score": 0.38705107792088905,
+   "t0": 0.38386672044269116,
+   "t1": 0.39023543539908695,
+   "n_seq": 400
+  },
+  "0.65687": {
+   "score": 0.2801242236579886,
+   "t0": 0.28181668903571305,
+   "t1": 0.2784317582802642,
+   "n_seq": 455
+  }
+ },
+ "search_masked": 0.5572513015465683
+}

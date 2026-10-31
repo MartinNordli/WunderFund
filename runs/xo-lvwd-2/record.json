@@ -1,0 +1,106 @@
+{
+ "id": "xo-lvwd-2",
+ "parent_ids": [
+  "rev-xo-s0",
+  "cons-level-3",
+  "cons-wdrop-1"
+ ],
+ "operator": "crossover",
+ "idea_id": "d-3+adj-5",
+ "strategy_arm": "conservative",
+ "split_version": 2,
+ "git_ref": "430bc1cd81a216a864ac7ab0a2c5b1494db45ff2",
+ "seed": 0,
+ "config_hash": "52ddb31bcd71",
+ "train_time_s": null,
+ "created_at": 1793203450.7478597,
+ "model_family": "rnn_gru",
+ "env_image": "envs/train.sif (torch 2.7.1+cu128); inference envs/infer.sif",
+ "core_techniques": [
+  "ar1_innovation_inputs",
+  "event_bits",
+  "full_sequence_bptt",
+  "raw_features",
+  "stacked_gru",
+  "wmse_loss",
+  "level_decoupled_loss",
+  "recurrent_dropconnect"
+ ],
+ "hypothesis": "Stacking two near-miss regularisers that each gave ~+0.0015-0.002 masked (level-decoupled loss lambda 1.0; recurrent DropConnect 0.25 + locked 0.1), 8 epochs: >= +0.003 masked vs the same-seed 8-epoch parent.",
+ "provenance_note": "Config-only crossover run by the orchestrator: exp/xo-lvwd-1 = exp/cons-level-1 merged with exp/cons-wdrop-1.",
+ "search_score": 0.43894425623616784,
+ "search_t0": 0.4350481544889466,
+ "search_t1": 0.44284035798338905,
+ "search_se": 0.012227284513945055,
+ "gain_norm": 4.562686116330704,
+ "ci_vs_parent": {
+  "rev-xo-s0": {
+   "mean": 0.00529090389972944,
+   "lo": 0.0018780478739387596,
+   "hi": 0.009310371575637952,
+   "sd": 0.0020023676796116227,
+   "n_boot": 2000,
+   "unit": "group"
+  },
+  "cons-level-3": {
+   "mean": -0.0003632474733088148,
+   "lo": -0.002750051520168886,
+   "hi": 0.002008320810066495,
+   "sd": 0.0012369350002010013,
+   "n_boot": 2000,
+   "unit": "group"
+  },
+  "cons-wdrop-1": {
+   "mean": -0.0001939132369059955,
+   "lo": -0.0023054379950251404,
+   "hi": 0.0019336702003409387,
+   "sd": 0.0010873085405377577,
+   "n_boot": 2000,
+   "unit": "group"
+  }
+ },
+ "significant": true,
+ "noise_std": 0.0011418794647257977,
+ "runtime_s": 1684.8243062093852,
+ "us_per_row": 30.542777583468705,
+ "peak_mem": 141.91796875,
+ "artifact_mb": 0.8412189483642578,
+ "constraints_ok": true,
+ "constraint_failures": [],
+ "parity_max_abs_diff": 8.165836334228516e-06,
+ "preds_sha256": {
+  "search": "0989f5294dd51c578e5989f7c51160d34781568784a4bf80159ae8e0c0806c34",
+  "vault": "dcfd89cca7d4546c4f57cf810a6e24591a109b84af2d8b62bce25be0b1ee0907"
+ },
+ "scored_at": "2026-10-28T16:12:30",
+ "search_mask": "all_required_rows",
+ "search_se_seq": 0.005911743741737992,
+ "search_vault_mix": 0.49542424630033133,
+ "search_by_unit": {
+  "0.12543": {
+   "score": 0.6083959689359,
+   "t0": 0.6047149304277766,
+   "t1": 0.6120770074440233,
+   "n_seq": 114
+  },
+  "0.24133": {
+   "score": 0.5330669844372171,
+   "t0": 0.5170884046218968,
+   "t1": 0.5490455642525375,
+   "n_seq": 101
+  },
+  "0.46854": {
+   "score": 0.3891300213700575,
+   "t0": 0.3851199477567333,
+   "t1": 0.3931400949833817,
+   "n_seq": 400
+  },
+  "0.65687": {
+   "score": 0.28134327604580034,
+   "t0": 0.2828728717601888,
+   "t1": 0.27981368033141185,
+   "n_seq": 455
+  }
+ },
+ "search_masked": 0.5584001595280895
+}
