@@ -29,11 +29,46 @@ def config_hash(cfg):
     return hashlib.sha256(json.dumps(cfg, sort_keys=True).encode()).hexdigest()[:12]
 
 
+def chain_half_of(val):
+    """Half label (0/1) per train sequence, grouped by whole temporal chains (split_v2 train_chain).
+
+    Chains are stratified by (fold, contains an internal-val sequence) and, within each stratum,
+    visited in a fixed random order (rng 20261031) and assigned greedily to the half with fewer
+    non-val sequences. So the halves are chain-disjoint, ~50/50 in non-val sequences, balanced per
+    fold and in val chain-mates. Val sequences get the label of their chain but are always removed."""
+    from .data import data_dir
+    sp = json.loads((data_dir().parent / "splits" / "split_v2.json").read_text())
+    tr = load_split("train")
+    assert list(map(int, tr["ids"])) == list(map(int, sp["train_ids"])), "train_ids order mismatch"
+    chain, folds = np.asarray(sp["train_chain"]), np.asarray(tr["folds"])
+    is_val = np.zeros(len(chain), bool)
+    is_val[val] = True
+    uniq = np.unique(chain)
+    n_nonval = {c: 0 for c in uniq}
+    for c, v in zip(chain, is_val):
+        n_nonval[c] += int(not v)
+    fold_of = {c: int(folds[chain == c][0]) for c in uniq}
+    touches_val = set(chain[is_val].tolist())
+    rng = np.random.default_rng(20261031)
+    order = rng.permutation(uniq)
+    half_of, size = {}, [0, 0]
+    for stratum in sorted({(fold_of[c], c in touches_val) for c in uniq}):
+        cs = [c for c in order if (fold_of[c], c in touches_val) == stratum]
+        cs.sort(key=lambda c: -n_nonval[c])  # stable: largest chains first, ties in random order
+        for c in cs:
+            h = int(size[1] < size[0])
+            half_of[c] = h
+            size[h] += n_nonval[c]
+    return np.array([half_of[c] for c in chain])
+
+
 def split_indices(cfg, folds):
     """Internal validation = first cfg.val_seqs train sequences of fold 0 (labels we may use)."""
     idx = np.arange(len(folds))
     val = idx[folds == 0][: cfg.get("val_seqs", 256)]
     tr = np.setdiff1d(idx, val)
+    if cfg.get("train_chain_half") is not None:  # data-scaling diagnostic: keep one chain-grouped half
+        tr = tr[chain_half_of(val)[tr] == int(cfg["train_chain_half"])]
     if cfg.get("max_train_seqs"):
         tr = np.random.default_rng(cfg["seed"]).choice(tr, cfg["max_train_seqs"], replace=False)
     return tr, val
