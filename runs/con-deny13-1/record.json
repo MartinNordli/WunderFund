@@ -1,0 +1,37 @@
+{
+ "id": "con-deny13-1",
+ "parent_ids": [
+  "cons-level-1"
+ ],
+ "operator": "mutation",
+ "idea_id": "deny-13",
+ "strategy_arm": "contrarian",
+ "hypothesis": "The 2x128 GRU state cannot store a key -> outcome table over 20k steps; a per-sequence episodic cache keyed by the exact i0 book state (and the dp vector), storing matured observable outcomes (decoded i0/i1 net moves, i0 change counts at H 50/150/500), read out linearly next to the GRU, adds >= +0.002 all-rows and masked at <= ~7 us/row.",
+ "git_ref": "382396a2788d0f01ccd3d9421f7e6a16469bd9f4",
+ "config_hash": "5caf9e7ea2bc",
+ "seed": 2,
+ "env_image": "envs/train.sif (CPU only, gate); inference reference benchmarked in envs/infer.sif",
+ "model_family": "rnn_gru",
+ "core_techniques": [
+  "episodic_cache",
+  "exact_book_state_key",
+  "delayed_observable_outcomes",
+  "linear_move_decoder",
+  "linear_readout_addon"
+ ],
+ "train_time_s": 0,
+ "status": "FAILED",
+ "failure_stage": "stage0_gate",
+ "stage0": {
+  "revisit_share_fine_ge5": 0.942,
+  "max_abs_partial_corr_outcome_weighted": 0.0169,
+  "max_abs_partial_corr_outcome_unweighted": 0.044,
+  "crossfit_wp_gru": 0.4381,
+  "crossfit_wp_addon": 0.43585,
+  "crossfit_gain_vs_gru": -0.0023,
+  "best_residual_fit_variant_gain": 1e-05,
+  "cache_row_us_per_row_6248R_unoptimised": 72.6,
+  "crossfit_gain_seq_boot_se": 0.00079
+ },
+ "notes": "No preds/submission (gate failed before stage 1). config_hash = hash of config.json (identical to the parent's); no training was run. Full numbers in logs/stage0.json."
+}
