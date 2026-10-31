@@ -1,0 +1,11 @@
+{
+ "config_hash": "17e6979b2ad5",
+ "family": "rnn_gru",
+ "parent": "cons-level-1",
+ "stage_s": {
+  "valpred": 112.24905848503113,
+  "fit": 357.28369426727295,
+  "apply": 2.0733070373535156,
+  "export": 0.017498254776000977
+ }
+}
