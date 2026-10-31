@@ -63,6 +63,7 @@ def predict(model, X, idx=None, batch_size=64, device="cuda"):
     """Full-sequence stateful prediction. Returns float32 (n, T, 2) in sorted(idx) order;
     warm-up rows set to 0."""
     model.eval()
+    batch_size = getattr(model, "predict_batch_size", batch_size)  # BatchEnsemble: K x the GPU batch
     idx = np.arange(len(X)) if idx is None else np.sort(np.asarray(idx))
     out = np.zeros((len(idx), X.shape[1], 2), dtype=np.float32)
     loader = BatchLoader(X, None, idx, batch_size, shuffle=False)
@@ -123,18 +124,31 @@ def fit(cfg, X, y, train_idx, val_idx=None, epochs=None, log=print, device="cuda
             if cfg.get("window"):
                 mask = mask & (torch.arange(xb.shape[1], device=device) >= cfg.get("burn_in", WARMUP))
             mask = mask[None].expand(xb.shape[0], -1)
-            pred, _ = model(xb)
-            loss = loss_fn(pred, yb, mask, cfg.get("loss", "mse"), cfg.get("level_lambda", 0.0))
             opt.zero_grad(set_to_none=True)
-            loss.backward()
+            if hasattr(model, "train_chunks"):
+                # BatchEnsemble: groups of members tiled on the batch axis, gradients accumulated
+                # (sum of frac-weighted group losses == the loss on all members tiled at once)
+                loss_v = 0.0
+                for pred, rep, frac in model.train_chunks(xb):
+                    loss = frac * loss_fn(pred, yb.repeat(rep, 1, 1), mask.repeat(rep, 1),
+                                          cfg.get("loss", "mse"), cfg.get("level_lambda", 0.0))
+                    loss.backward()
+                    loss_v += loss.item()
+            else:
+                pred, _ = model(xb)
+                loss = loss_fn(pred, yb, mask, cfg.get("loss", "mse"), cfg.get("level_lambda", 0.0))
+                loss.backward()
+                loss_v = loss.item()
             torch.nn.utils.clip_grad_norm_(model.parameters(), cfg.get("grad_clip", 1.0))
             opt.step()
             sched.step()
-            tot += loss.item()
+            tot += loss_v
             n += 1
         rec = {"epoch": ep, "loss": tot / max(n, 1), "sec": time.time() - t0}
         if val_idx is not None and len(val_idx):
             rec["val_wp"] = score_internal(model, X, y, val_idx, device)
+            if hasattr(model, "diagnostics"):
+                rec.update(model.diagnostics(X, y, val_idx, device))
             if rec["val_wp"] > best:
                 best, best_epoch = rec["val_wp"], ep
                 best_state = {k: v.detach().clone() for k, v in model.state_dict().items()}

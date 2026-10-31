@@ -13,11 +13,15 @@ trained on folds != f (fixed epochs = best epoch of the main fit).
 import argparse
 import hashlib
 import json
+import os
 import time
 from pathlib import Path
 
 import numpy as np
-import torch
+
+# Large single-sequence (20k-step) cuDNN GRU workspaces fragment the caching allocator (e-1 at batch 64).
+os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
+import torch  # noqa: E402
 
 from . import models
 from .data import full_train_view, load_split

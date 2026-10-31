@@ -13,9 +13,12 @@ def export_submission(model, cfg, sub_dir):
     mod = models.get(cfg["model"])
     step = mod.StepWrapper(model.cpu().eval())
     names = step.state_names()
-    torch.onnx.export(step, step.example_inputs(), str(sub_dir / "model.onnx"),
-                      input_names=["features", *names], output_names=["prediction", *[f"next_{n}" for n in names]],
-                      opset_version=17, dynamo=False)
+    if hasattr(step, "write_onnx"):  # hand-built graph (e.g. gru_innov_be)
+        step.write_onnx(str(sub_dir / "model.onnx"))
+    else:
+        torch.onnx.export(step, step.example_inputs(), str(sub_dir / "model.onnx"),
+                          input_names=["features", *names], output_names=["prediction", *[f"next_{n}" for n in names]],
+                          opset_version=17, dynamo=False)
     template, extra = step.solution_files() if hasattr(step, "solution_files") else ("solution_template.py", {})
     for name, text in extra.items():
         (sub_dir / name).write_text(text)
