@@ -83,5 +83,13 @@
    "n_seq": 455
   }
  },
- "search_masked": 0.5563857412421351
+ "search_masked": 0.5563857412421351,
+ "reviewer_verdict": "accept",
+ "lesson_ids": [
+  "L-18",
+  "L-13",
+  "L-16",
+  "L-17",
+  "L-4"
+ ]
 }

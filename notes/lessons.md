@@ -500,3 +500,64 @@ noise_std with CI, and scope/caveats. Merge or discard duplicates.
     node artefact: they were timed on a shared Xeon 6248R (load ~21), not the Xeon 8470 the PLATFORM_FACTOR was
     calibrated on. The graph is the same as xo-lvwd-1 (30.8 us/row, ok): same model.onnx size (947,906 B) and a
     byte-identical solution.py. Re-time on the 8470 before deploying either run as an ensemble member.
+
+### L-18: At the 6-epoch annealed budget the gru_innov trunk is fit-limited, so robustness levers that trade fit for flatness or for a shift tilt lose score and buy nothing back on the vault-like views. SAM (rho 0.05) underfits. Density-ratio sequence weights from a near-perfect train-vs-vault classifier (AUC 0.99) collapse the ESS and hurt every view, the vault-tilted ones included. Gains in the shifted period must come from adding labelled data from that period, not from reweighting train
+- Runs, both mutations of cons-ep6-1 (gru_innov 2x128, wmse, seed 2, 6 epochs, same data order). Both are based on
+  970f168 (exp/speed-1). Its training code is the parent's 6a73f0a plus a NaN-target guard that is a no-op on train.
+  - rs-c5-1 (idea c-5, 5670ca5). Isolated change: standard SAM. Each step: gradient at w + rho*g/||g||, applied at w
+    with the AdamW + OneCycle step. Config `sam_rho` 0.05.
+  - rs-gm4-1 (idea gm-4, human approved, d77a284). Isolated change: each training sequence's wmse terms are scaled by a
+    self-normalised weight w = clip((p/(1-p) * n_tr/n_va)^0.5, 0.2, 10), renormalised to mean 1. p is the out-of-fold
+    P(vault | 448 per-sequence feature summaries) from a LightGBM fitted on train_X vs vault_X, features only, with
+    chain-grouped train folds.
+  - In both runs inference is unchanged: same fast-path solution.py and same graph as cons-level-1.
+- Measured. Search deltas vs cons-ep6-1 (0.43874, masked 0.55664, vault_mix 0.49515); noise_std 0.00114.
+  | run | all-rows (paired chain CI) | noise_std | masked | vault_mix | units 0.125/0.241/0.469/0.657 | int. val ep6 |
+  |---|---|---|---|---|---|---|
+  | rs-c5-1 | -0.0024 [-0.0044, -0.0005] | -2.1 | -0.0003 | -0.0024 | -0.0022/-0.0069/-0.0045/-0.0004 | -0.0030 |
+  | rs-gm4-1 | -0.0057 [-0.0079, -0.0033] | -5.0 | -0.0042 | -0.0049 | -0.0028/-0.0072/-0.0075/-0.0082 | -0.0074 |
+  - vs the current best xo-gm1-sig4-1: -0.0025 / -0.0058. vs cons-level-1 (default parent): -0.0034 / -0.0067.
+  - SAM: internal val is behind the parent at every epoch (-0.0049, then -0.0027 to -0.0032 from epoch 2 on). The train
+    loss at w is also higher (1.3579 vs 1.3460 at epoch 6). Both curves still rise at epoch 6. This is underfitting
+    inside a fixed budget, not a flatter minimum at equal fit. The training step costs 1.6x (probe, same node).
+  - Weights: the classifier OOF AUC is 0.994. The median train p is 0.0011. 79% of the fit sequences sit at the lower
+    clip, and the final weights span 0.60..29.8. **ESS 2220 of 9281 (0.24).** On the 448 summaries the mean SMD to
+    vault only drops 0.268 -> 0.202 (max 0.71 -> 0.54). The volume-level gaps that drive the AUC barely move.
+  - The view that weights internal val toward vault-like sequences also falls (-0.0054; ESS 89, noisy). On search,
+    masked and vault_mix fall by 0.73x and 0.86x of the all-rows loss. All four views fall, and the loss is spread
+    over every unit.
+- Mechanism:
+  - The trunk does not overfit in a way a regulariser can fix (L-15: the converged function is limited by seed
+    variance; L-16: the anneal already does the averaging; L-17: regularisers only help by moving the checkpoint).
+    SAM's extra ascent step therefore acts as a fit penalty, and a 6-epoch annealed budget has no slack to absorb it.
+  - The importance-weighting result is what F1.1 in notes/retrieval/2026-10-31-brief.md predicts for any weight
+    h(x) that depends on features only. The flexible model's optimum f* = E[|y|y|x]/E[|y||x] does not depend on h
+    (Shimodaira 2000), so reweighting only adds variance, here at ESS 0.24.
+  - With AUC 0.99 there is almost no overlap. Most of the separability is period-level drift that no reweighting of
+    train can reproduce (I-11). The weights fall on a few train sequences that happen to look like the vault, and
+    they do not reproduce the vault's conditional relationships.
+- Rules:
+  - Do not fund feature-only covariate-shift or mask-emulator reweighting of train on this trunk (brief F1.1, I-20),
+    at any tau. tau 0.25 (ESS 0.61) is untested, but it closes even less of the gap, and by F1.1 its expected gain is
+    <= 0.
+  - F4.2 (vault-period-weighted final retrain): drop the part that upweights "the train chains most vault-like under
+    the adversarial classifier". This run is that part, and it lost on every view. Only the part that oversamples
+    the real, labelled valid sequences remains. It adds shifted-period labels, which is the one lever with a
+    measured LB gain (full retrain +0.004, I-22). Keep that tilt mild and state its ESS: x3 on the 1873 vault
+    sequences in a train+search+vault retrain gives ESS 0.77, against 0.24 here. It can only be validated on the LB.
+  - Do not fund SAM or other sharpness/flatness regularisers at the fixed 6-epoch budget. If one is ever retried, it
+    must beat the parent's internal val by epoch 6 and must not raise the final train loss (rho <= 0.01, or SAM only
+    in the anneal). Prior: low.
+  - Read "robust" ideas through all-rows search first (I-22). A loss that is smaller under the mask (rs-c5-1: masked
+    -0.0003 vs all-rows -0.0024) is not a robustness gain. The masked diagnostic has no CI, and here it did not go
+    positive.
+- Scope/caveats:
+  - One seed each, with same-seed paired CIs (L-4: same-seed paired sd 0.0010 / 0.0012). The losses are 2.1 and 5.0
+    noise_std with CIs that exclude zero, but a second seed was not run (L-9).
+  - One rho (0.05) and one tau (0.5). rs-gm4-1 does not separate the cost of the ESS loss from the cost of the tilted
+    distribution. A random-weight control with ESS 0.24 would separate them, but it is not worth GPU time.
+  - The vault-like views here are search-side proxies (emulated mask, unit mix) and internal val. The vault itself
+    is a separate period (I-11). rs-gm4-1 fitted its weights on vault_X (features only, human approved), so its
+    sealed vault score is transductive, not a clean holdout. Do not use it in final selection.
+  - Both scores show constraints_ok false (72-74 us/row). That is the shared Xeon 6248R node artefact (L-17 caveat):
+    the graphs are identical to cons-level-1, which measured 30.7 us/row on the 8470.
