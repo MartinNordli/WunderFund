@@ -1,0 +1,5 @@
+{"rows": "internal val (256 fold-0 train seqs, chain-disjoint from teacher-0 training folds 1,2), rows 99..19799, all rows, weighted Pearson mean over t0/t1",
+ "teacher": "gru_innov 2x128, 4 outputs, delayed labels h=200, 6 epochs, level_lambda 0.5, trained on folds [1,2] (3815 seqs), final checkpoint, read at row r+200",
+ "teacher_wp": 0.8464002030611517, "parent_wp_cons_level_1": 0.43821882379586163, "gain": 0.4081813792652901,
+ "threshold": 0.05, "pass": true,
+ "D_corr_absy": 0.663440156603193, "wmse_label_vs_teacher": 0.493298202753067, "wmse_label_vs_parent": 1.4053075313568115}
