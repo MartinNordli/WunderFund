@@ -1,0 +1,87 @@
+{
+ "id": "cons-d6-1",
+ "parent_ids": [
+  "cons-level-1"
+ ],
+ "operator": "mutation",
+ "idea_id": "d-6",
+ "strategy_arm": "conservative",
+ "hypothesis": "The -5.1993 sentinel in a5/a6/a7 inflates their frozen AR(1) sigma ~12-15x (all |e|>2 come from sentinel toggles) and reaches the GRU as an ordinary magnitude. Explicit sentinel bits, forward-filled values and an AR(1) refit on non-sentinel pairs (e=0 on sentinel rows) give >= +0.0015 all-rows or >= +0.002 masked search vs cons-level-1 at about +1.5-2 us/row.",
+ "git_ref": "3046e8ae41d4a72f9fea4696b2ee267e8dd3b9f5",
+ "config_hash": "2cab22991a66",
+ "seed": 2,
+ "env_image": "envs/train.sif (torch 2.7.1+cu128); inference envs/infer.sif",
+ "model_family": "rnn_gru",
+ "core_techniques": [
+  "ar1_innovation_inputs",
+  "event_bits",
+  "full_sequence_bptt",
+  "raw_features",
+  "stacked_gru",
+  "wmse_loss",
+  "level_decoupled_loss",
+  "sentinel_bits_ffill"
+ ],
+ "train_time_s": 487.2,
+ "search_score": 0.43789030286744995,
+ "search_t0": 0.4338228660853949,
+ "search_t1": 0.441957739649505,
+ "search_se": 0.01237882465697087,
+ "gain_norm": -1.6573136499551169,
+ "ci_vs_parent": {
+  "cons-level-1": {
+   "mean": -0.0019336354449170697,
+   "lo": -0.003986139036369646,
+   "hi": 0.00027409839325339953,
+   "sd": 0.0010700471108505125,
+   "n_boot": 2000,
+   "unit": "group"
+  }
+ },
+ "significant": false,
+ "noise_std": 0.0011418794647257977,
+ "runtime_s": 4493.807150065852,
+ "us_per_row": 81.46716557093896,
+ "peak_mem": 141.8046875,
+ "artifact_mb": 0.8450088500976562,
+ "constraints_ok": false,
+ "constraint_failures": [
+  "projected platform runtime 4494s > 2700s"
+ ],
+ "parity_max_abs_diff": 1.4007091522216797e-05,
+ "preds_sha256": {
+  "search": "453dc0b90088421517b06633000c94b41ad4b2706251e18518c3a809b1dcace7",
+  "vault": "e973bca9feea3c0850ef942a79ca06eb0ac5a08e19cc06db8e2739725babed79"
+ },
+ "scored_at": "2026-10-31T02:25:23",
+ "search_mask": "all_required_rows",
+ "search_se_seq": 0.005942983302183398,
+ "search_vault_mix": 0.4952577620238639,
+ "search_by_unit": {
+  "0.12543": {
+   "score": 0.6081096819980678,
+   "t0": 0.6040942786680283,
+   "t1": 0.6121250853281073,
+   "n_seq": 114
+  },
+  "0.24133": {
+   "score": 0.5378678111569961,
+   "t0": 0.5179253569623199,
+   "t1": 0.5578102653516722,
+   "n_seq": 101
+  },
+  "0.46854": {
+   "score": 0.38616498406761524,
+   "t0": 0.3821754013129921,
+   "t1": 0.39015456682223837,
+   "n_seq": 400
+  },
+  "0.65687": {
+   "score": 0.2794914961858865,
+   "t0": 0.28162292080048973,
+   "t1": 0.27736007157128323,
+   "n_seq": 455
+  }
+ },
+ "search_masked": 0.5572683601655385
+}

@@ -62,8 +62,14 @@
     (~+0.003 masked) + level loss (~+0.001) ~= 0.659. Needs a pair inside 49 us/row: testing a 2x112 low-rank-r64
     member (tuned-lr112-1; pair bytes = the 2x96 pair, 31.6 us on the 8470). Then: second seed, pack, and a
     train_full of both members (+ valid x3 oversampling per L-18) -> needs the human (bin/train_full + LB).
-  - Running: cons-d6-1 (sentinel hygiene; GPU 0 queue), tuned-lr112-1 (GPU 0 queue), pp-e5-1 (CPU, block-mask
-    test-time ensemble on cons-speckle-1). Next GPU candidate: d-7 hindsight-teacher targets.
+  - cons-d6-1 (sentinel hygiene) 0.43789, -0.0019 vs cons-level-1 (CI [-0.0040, +0.0003]), masked -0.0007: KILLED
+    (review pending).
+  - SESSION STOPPED ~07:00 on the usage limit. RESUME: tuned-lr112-1 (GPU 0) and pp-e5-1 (CPU) implementers were
+    still running; check runs/<id>/record.json + writeup.md, then bin/score each (alone), reviewer for the
+    killed round-3 runs (cons-e2-1, pp-c9-1, pp-d8-1, con-deny13-1, cons-d6-1). If the 2x112 r64 member penalty
+    is <= 0.0015: train its second seed, pack the pair, time it on an 8470 node, then ask the human for train_full.
+    Next GPU idea: d-7 hindsight-teacher targets. Human questions still open: 2-GPU/8470 allocation, F1.2 mask
+    diagnostic, c-6 domain-tag LB pair.
   - Strategic read: variance levers top out ~+0.004 masked; 0.66 needs ~+0.009 LB. The biggest untested lever is
     aligning training with the scored rows (D6: g-weighting; or is_scored-weighted valid rows in the final
     full-data fit). Re-asked to the human 2026-10-31.
