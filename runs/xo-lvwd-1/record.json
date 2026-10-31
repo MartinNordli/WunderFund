@@ -102,5 +102,9 @@
    "n_seq": 455
   }
  },
- "search_masked": 0.5596271258373328
+ "search_masked": 0.5596271258373328,
+ "reviewer_verdict": "accept_with_caveat",
+ "lesson_ids": [
+  "L-17"
+ ]
 }

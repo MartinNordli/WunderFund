@@ -446,3 +446,57 @@ noise_std with CI, and scope/caveats. Merge or discard duplicates.
   - EMA under an 8-epoch schedule, a constant LR or label-noise-heavy targets was not tested.
   - Same-trajectory paired sd here is 0.00009 (L-4 lower bound). Same-trajectory comparisons resolve effects of
     +0.0002, but such effects are not worth deploying.
+
+### L-17: Under the 8-epoch best-epoch rule, a regulariser's search gain on the gru_innov trunk is mostly whether it moves the selected checkpoint into the annealed tail (the L-13 effect). The level-decoupled loss + recurrent DropConnect recipe gains in proportion to how early the same-seed base stopped, and nothing when the base already stopped late. Judge regularisers at the 6-epoch annealed final checkpoint. Of the stack, only the level loss shows a small, consistent, mask-leaning gain
+- Runs: xo-lvwd-1 (s2), xo-lvwd-2 (s0), xo-lvwd-1-rs (s1). Recipe: gru_innov 2x128, wmse, 8 epochs, level_lambda 1.0,
+  weight_drop 0.25, locked_drop 0.1, code exp/xo-lvwd-1 430bc1c. Same-seed 8-epoch bases: xo-gm1-sig4-1, rev-xo-s0,
+  rev-xo-s1. Ablation: xo-lvwd-2-abl (s0, level loss only, 8 epochs). Components: cons-level-1/-2/-3 (level loss,
+  6 epochs) and cons-wdrop-1 (dropout, 8 epochs). 6-epoch bases: cons-ep6-1/-2 (L-13).
+- Isolated causal change: config only (level_lambda, weight_drop, locked_drop). Seed, data order and epoch count
+  equal the base. All three terms are off at inference; the ONNX graph and solution.py are unchanged.
+- Measured. All-rows and masked search deltas are differences of score.json values; noise_std 0.00114.
+  | seed | recipe vs same-seed 8-ep base | masked | best epoch base -> recipe | int. val base -> recipe |
+  |---|---|---|---|---|
+  | s2 | +0.0010, CI [-0.0014, +0.0036] | +0.0030 | 5 -> 7 | 0.4358 -> 0.4378 |
+  | s0 | +0.0053, CI [+0.0019, +0.0093] | +0.0026 | 5 -> 8 | 0.4350 -> 0.4348 |
+  | s1 | -0.0001 (no paired CI vs rev-xo-s1) | -0.0004 | 6 -> 6 | 0.4375 -> 0.4352 |
+  - 3-seed mean **+0.0021 = 1.8 noise_std**, seed sd 0.0029, SE 0.0016 (t 1.3): not significant. Masked mean
+    +0.0017 (SE 0.0011).
+  - vs the 6-epoch default (L-13, 2 seeds): +0.0011 / +0.0017, mean +0.0014 = 1.2 noise_std. Masked +0.0030 / +0.0020.
+  - The gain orders exactly by how early the base stopped. Base epoch 5 of 8 (OneCycle LR still ~1/3 of peak; s0, s2)
+    leaves room. Base epoch 6 (~1/6 of peak; s1, the highest internal val of any base) leaves none, and the recipe
+    also stops at epoch 6 there.
+  - Ablation at s0 (xo-lvwd-2-abl): the level loss alone at 8 epochs gives -0.0004 / masked -0.0001 vs rev-xo-s0.
+    It picks epoch 6 (val falls at epochs 7-8) and lands 0.0039 below cons-ep6-2. Adding the dropout (xo-lvwd-2 vs
+    abl) gives +0.0056, CI [+0.0022, +0.0094]. Val then rises to epoch 8 (annealed). That gain sits in the large units
+    (0.469/0.657: +0.0081/+0.0082), the same units the 6-epoch schedule alone lifts at s0 (cons-ep6-2 vs rev-xo-s0:
+    +0.0059/+0.0034). The schedule alone recovers +0.0035 of the s0 +0.0053.
+  - Level loss at 6 epochs (annealed final checkpoint): cons-level-1 (lambda 0.5, s2) +0.0011 [-0.0005, +0.0026],
+    cons-level-2 (0.5, s0) +0.0005 [-0.0006, +0.0016], cons-level-3 (1.0, s2) +0.0006 [-0.0015, +0.0027]. Masked
+    +0.0014 / +0.0009 / +0.0021. Inverse-variance pooled all-rows +0.0007 +- 0.0004. Two of the three share seed 2
+    and their parent, so the true SE is larger.
+  - Unit 0.241 is above the same-seed 8-epoch base in all four level-loss runs (+0.0032 / +0.0047 / +0.0074 /
+    +0.0049 abl). Each value is noisy (101 seqs, no CI). This is the small-unit row type the mask weights up (I-22).
+  - Seed spread on search: recipe sd 0.0011 (0.43986 / 0.43894 / 0.43768) vs 0.0027 for the 8-epoch bases. The
+    recipe's 3-seed mean (0.43883) equals the current best's single score. Internal val does not narrow (recipe
+    0.4378 / 0.4348 / 0.4352). The narrowing is mostly the weak s0 base fixed by a late checkpoint, not lower variance.
+- Rules:
+  - On this trunk, credit no regulariser with an 8-epoch gain until it is compared at 6 epochs or with the same-seed
+    6-epoch base. Under best-of-8 selection on 256 internal-val seqs, "the best epoch moved to 7-8" is itself the
+    effect (L-13).
+  - Default for new gru_innov children and seed-ensemble members: 6 epochs (L-13) plus the level-decoupled loss
+    (level_lambda 0.5 or 1.0; the two cannot be told apart). It costs 0 us/row and ~0 training time, is positive in
+    3/3 annealed runs and leans masked/small-unit. Expect about +0.001 all-rows and +0.0015 masked, within noise per run.
+  - DropConnect + locked dropout is not a default. At 8 epochs its measurable job is to postpone the best epoch,
+    which 6 epochs does with 24% less training time (fit 320 vs 419 s). Its own effect at an annealed checkpoint is
+    unmeasured: 6 epochs + dropout is untested, and the s2 crossover vs cons-level-3 is +0.0005 [-0.0010, +0.0021].
+  - A paired chain CI between two seeds of one recipe can exclude zero (xo-lvwd-1-rs vs xo-lvwd-1: -0.0022
+    [-0.0040, -0.0004]). Read cross-seed CIs as seed draws, never as evidence for a technique (L-4, L-9).
+- Scope/caveats:
+  - 3 seeds for the stack and 1 ablation seed (s0). There is no s1 6-epoch base, so the s1 point is vs 8 epochs only.
+  - Expected LB (I-22, masked gain): about +0.002 over the 8-epoch recipe without regularisers and +0.001 to +0.002
+    over the 6-epoch default. Both are below a readable LB delta (~0.005), so this is no submission reason on its own.
+  - xo-lvwd-1-rs and xo-lvwd-2-abl show constraints_ok false (73.6 / 74.4 us/row, projected 4057 / 4104 s). That is a
+    node artefact: they were timed on a shared Xeon 6248R (load ~21), not the Xeon 8470 the PLATFORM_FACTOR was
+    calibrated on. The graph is the same as xo-lvwd-1 (30.8 us/row, ok): same model.onnx size (947,906 B) and a
+    byte-identical solution.py. Re-time on the 8470 before deploying either run as an ensemble member.

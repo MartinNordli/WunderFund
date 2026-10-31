@@ -63,3 +63,29 @@ exactly, masked is about 0.001 sub-additive (within noise). The crossover is not
   the dropout component at s0. vs rev-xo-s0 it isolates the level loss at 8 ep and tests whether the level loss alone
   also escapes the epoch-5 checkpoint.
 - Both need scoring by the orchestrator. Useful extra paired CIs: xo-lvwd-2 vs cons-ep6-2, and xo-lvwd-1-rs vs rev-xo-s1.
+
+## Verification result (2026-10-31; scorer numbers, deltas are score.json differences unless a CI is given)
+| run | search | masked | best epoch | int. val | vs same-seed 8-ep base | vs xo-lvwd parent |
+|---|---|---|---|---|---|---|
+| xo-lvwd-1-rs (s1, full recipe) | 0.43768 | 0.5579 | 6 | 0.4352 | rev-xo-s1 (0.43781, ep 6, val 0.4375): -0.0001 / masked -0.0004 | vs xo-lvwd-1 (s2, different seed): -0.0022 [-0.0040, -0.0004] |
+| xo-lvwd-2-abl (s0, level only) | 0.43336 | 0.5557 | 6 | 0.4342 | rev-xo-s0 (0.43373, ep 5): -0.0004 / masked -0.0001 | vs xo-lvwd-2: -0.0056 [-0.0094, -0.0022] |
+
+- The seed rerun does not replicate the gain. Over 3 seeds the recipe is +0.0010 / +0.0053 / -0.0001 vs the same-seed
+  8-epoch bases: mean +0.0021 (1.8 noise_std), seed sd 0.0029, not significant. Masked: +0.0030 / +0.0026 / -0.0004.
+  At s1 the base already stopped at epoch 6 with the best internal val of any base. The recipe also stopped at epoch 6
+  there and gained nothing. So the gain tracks how early the base stopped (L-17).
+- The ablation shows that the s0 gain needs the dropout, and the dropout's role there is the late checkpoint. The level
+  loss alone at 8 epochs picks epoch 6 and gives nothing over rev-xo-s0. Adding the dropout moves the pick to epoch 8
+  (annealed) and gives +0.0056. That gain sits in the large units (0.469/0.657), the units cons-ep6-2's shorter
+  schedule lifts at s0. The level loss's own signal comes from the 6-epoch runs: cons-level-1/-2/-3 are +0.0011 /
+  +0.0005 / +0.0006 (masked +0.0014 / +0.0009 / +0.0021).
+- The recipe's seed sd is 0.0011 (search) vs 0.0027 for the 8-epoch bases. Internal val does not narrow, and the
+  narrowing is mostly the weak s0 base fixed. This is not shown to be variance reduction.
+- Constraints: both verification runs report constraints_ok false (73.6 / 74.4 us/row, projected 4057 / 4104 s). They
+  were timed on a shared Xeon 6248R (load ~21), not the calibrated Xeon 8470. The graph is the same as this run's
+  (30.8 us/row, ok): same model.onnx size, byte-identical solution.py. This is a node artefact and does not count against
+  the recipe.
+- Verdict update: this run stays accept_with_caveat. It is not a new best: 0.43986 vs xo-gm1-sig4-1 0.43883, +0.0010
+  = 0.9 noise_std, CI [-0.0014, +0.0036]. The 3-seed recipe mean is 0.43883, identical to the current best. The
+  recommended default stays 6 epochs (L-13) and adds the level loss. The 8-epoch dropout stack is not the default
+  (L-17).
