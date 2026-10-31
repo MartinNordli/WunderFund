@@ -56,6 +56,14 @@
   - Dispatched ~03:40: cons-e2-1 (MIMO K=3, waits for GPU 0 to free), pp-d8-1 (CPU, output smoothing on
     cons-level-1), con-deny13-1 (CPU, contrarian arm; select_next parent con-sig3-1 overridden by cons-level-1).
     New parent for gru_innov children: cons-level-1 (ae2e444, 0.43978 / masked 0.5580).
+  - Results ~04:00-06:30: rs-gm4-1 -0.0057 (L-18), con-deny13-1 gate fail, pp-c9-1 +0.0001, pp-d8-1 betas 0,
+    cons-e2-1 MIMO K=3 -0.0062 (heads starved at H 128). All KILLED. Post-hoc output maps are dead (3/3).
+  - ROUTE TO 0.66 (composite, 2026-10-31): full-data retrain (+0.004 LB measured) + deployable 2-seed pair
+    (~+0.003 masked) + level loss (~+0.001) ~= 0.659. Needs a pair inside 49 us/row: testing a 2x112 low-rank-r64
+    member (tuned-lr112-1; pair bytes = the 2x96 pair, 31.6 us on the 8470). Then: second seed, pack, and a
+    train_full of both members (+ valid x3 oversampling per L-18) -> needs the human (bin/train_full + LB).
+  - Running: cons-d6-1 (sentinel hygiene; GPU 0 queue), tuned-lr112-1 (GPU 0 queue), pp-e5-1 (CPU, block-mask
+    test-time ensemble on cons-speckle-1). Next GPU candidate: d-7 hindsight-teacher targets.
   - Strategic read: variance levers top out ~+0.004 masked; 0.66 needs ~+0.009 LB. The biggest untested lever is
     aligning training with the scored rows (D6: g-weighting; or is_scored-weighted valid rows in the final
     full-data fit). Re-asked to the human 2026-10-31.
