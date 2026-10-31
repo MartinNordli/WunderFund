@@ -94,6 +94,17 @@
     is relaxed): dscale-half-1 (GPU 0) / dscale-half-2 (GPU 1) = cons-level-1 recipe on disjoint chain halves, 12
     epochs (same steps). Read delta = parent - mean(half): >= 0.008 -> full-data retrain is the main route; < 0.004
     closes the data family. probe-lagcal (CPU) = oracle gate for lag-200 online affine recalibration (kill < +0.003).
+  - probe-lagcal KILLED (~15:20): oracle lag-200 affine recal +0.063 (CV) but it is label carry-over within i0 price
+    epochs (rows with no i0 price change in (s-200, s]: +0.427; others +0.004; >= 3 price events between: +0.012,
+    >= 10: -0.004). A deployable pseudo-label cannot recover it. d-7 audit: no bug, teacher bias, L-21.
+  - DATA SCALING (dscale-half-1/2, ~15:40): half the train chains, 12 epochs (same steps), exported epoch 6 (peak; val
+    falls ~0.01 by epoch 12 = overfits): search 0.43060 / 0.43134 = -0.0092 [-0.0119, -0.0064] / -0.0085 [-0.0121,
+    -0.0049] vs cons-level-1; masked 0.5520 / 0.5523 (-0.0059). So ~0.009 all-rows / ~0.006 masked per doubling
+    (upper bound: mid-schedule export). Pre-registered rule (>= 0.008) -> data is the strongest measured lever.
+    Implication: the full fit (train 9281 -> ~12.5k seqs, x1.34, log2 0.43) is worth ~+0.004 all-rows / ~+0.0025
+    masked by size alone, matching the measured LB +0.0039 (full-xo-1f); vault-period rows may be worth more on LB.
+    Expected LB of a full fit of the cons-level-1 recipe ~0.652-0.653: still < 0.66. Diagnostic runs, no review.
+    Worktree wt/dscale-half-2 (detached, same commit 0ed5523) can be removed.
   - (old) SESSION STOPPED ~07:00 on the usage limit. RESUME: tuned-lr112-1 (GPU 0) and pp-e5-1 (CPU) implementers were
     still running; check runs/<id>/record.json + writeup.md, then bin/score each (alone), reviewer for the
     killed round-3 runs (cons-e2-1, pp-c9-1, pp-d8-1, con-deny13-1, cons-d6-1). If the 2x112 r64 member penalty

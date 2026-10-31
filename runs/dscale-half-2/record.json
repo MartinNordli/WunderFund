@@ -1,0 +1,90 @@
+{
+ "id": "dscale-half-2",
+ "parent_ids": [
+  "cons-level-1"
+ ],
+ "operator": "mutation",
+ "idea_id": "dscale",
+ "strategy_arm": "diagnostic",
+ "hypothesis": "half-data training costs delta = parent - half; delta >= 0.008 makes the full-data retrain the main route, < 0.004 closes the data family",
+ "git_ref": "0ed55234f8ca6cd3a67be4350efe1fb4b55c62c7",
+ "config_hash": "4b394166a829",
+ "seed": 2,
+ "env_image": "envs/train.sif (torch 2.7.1+cu128); inference envs/infer.sif",
+ "model_family": "rnn_gru",
+ "core_techniques": [
+  "ar1_innovation_inputs",
+  "event_bits",
+  "full_sequence_bptt",
+  "raw_features",
+  "stacked_gru",
+  "wmse_loss",
+  "level_decoupled_loss",
+  "chain_half_train_subset"
+ ],
+ "train_time_s": 403.3,
+ "train_chain_half": 1,
+ "train_seqs": 4640,
+ "exported_epoch": 6,
+ "search_score": 0.4313447074182556,
+ "search_t0": 0.4273446818998338,
+ "search_t1": 0.4353447329366774,
+ "search_se": 0.012065932257776364,
+ "gain_norm": -7.389613469153786,
+ "ci_vs_parent": {
+  "cons-level-1": {
+   "mean": -0.008500551796028254,
+   "lo": -0.012125054535617776,
+   "hi": -0.004879323013133449,
+   "sd": 0.00186800082498158,
+   "n_boot": 2000,
+   "unit": "group"
+  }
+ },
+ "significant": false,
+ "noise_std": 0.0011418794647257977,
+ "runtime_s": 4071.2282574093433,
+ "us_per_row": 73.80623297649436,
+ "peak_mem": 141.80859375,
+ "artifact_mb": 0.8401269912719727,
+ "constraints_ok": false,
+ "constraint_failures": [
+  "projected platform runtime 4071s > 2700s"
+ ],
+ "parity_max_abs_diff": 9.357929229736328e-06,
+ "preds_sha256": {
+  "search": "43306778aab9bdfeeed164aa9a85c06fe0e9e848536d9879458c5c3f85047b07",
+  "vault": "2fab920fbcbe93942107960122d5daade920c5ae7b7c2dbad484ed2082a54f59"
+ },
+ "scored_at": "2026-10-31T13:09:26",
+ "search_mask": "all_required_rows",
+ "search_se_seq": 0.00580037359439353,
+ "search_vault_mix": 0.48891841116669077,
+ "search_by_unit": {
+  "0.12543": {
+   "score": 0.5979732601109063,
+   "t0": 0.5936953870631468,
+   "t1": 0.6022511331586659,
+   "n_seq": 114
+  },
+  "0.24133": {
+   "score": 0.5284352767459848,
+   "t0": 0.5064076223882497,
+   "t1": 0.5504629311037198,
+   "n_seq": 101
+  },
+  "0.46854": {
+   "score": 0.3758496362018092,
+   "t0": 0.3705739075404378,
+   "t1": 0.3811253648631807,
+   "n_seq": 400
+  },
+  "0.65687": {
+   "score": 0.27673945070649786,
+   "t0": 0.27972791565034694,
+   "t1": 0.2737509857626488,
+   "n_seq": 455
+  }
+ },
+ "search_masked": 0.5522712469924491
+}
