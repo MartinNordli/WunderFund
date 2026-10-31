@@ -105,6 +105,18 @@
     masked by size alone, matching the measured LB +0.0039 (full-xo-1f); vault-period rows may be worth more on LB.
     Expected LB of a full fit of the cons-level-1 recipe ~0.652-0.653: still < 0.66. Diagnostic runs, no review.
     Worktree wt/dscale-half-2 (detached, same commit 0ed5523) can be removed.
+  - Ideation round 4 (~15:50, plateau): context notes/retrieval/2026-10-31-r4-context.md, brief
+    notes/retrieval/2026-10-31-r4-brief.md (F1 data efficiency, F2 queue-imbalance ratio, F3 TreeNet/delta/QAT;
+    adjacent field = LHC L1 trigger ML). Lenses a (HFT), b (signal/stats), e (LHC trigger), deny running.
+    GPU 0 meanwhile: cons-crop-1 = brief F1.1 within-sequence random-offset crops on cons-level-1 (obvious direction,
+    kill < +0.002 search or < +0.001 masked). Cross-sequence chain windows = legality unclear, ask human.
+  - SESSION STOPPED ~16:00 BY THE HUMAN ("stopp for nå"). All agents stopped, no GPU process running.
+    RESUME: (1) cons-crop-1: implementer was stopped mid-code (uncommitted edits in wt/cons-crop-1 src/data.py,
+    src/train.py, never trained); re-dispatch with the same brief (it is in this file's entry above + brief F1.1),
+    telling it to review/finish or discard the partial edits. (2) Round 4 lenses a/b/e/deny were stopped before
+    returning: re-spawn all four (same inputs: r4-context + r4-brief), then novelty filter + selection. (3) Human
+    questions open: cross-sequence chain windows (legality), full fit of cons-level-1 recipe (bin/train_full + LB),
+    c-6, F1.2, D6, 8470 node for timing.
   - (old) SESSION STOPPED ~07:00 on the usage limit. RESUME: tuned-lr112-1 (GPU 0) and pp-e5-1 (CPU) implementers were
     still running; check runs/<id>/record.json + writeup.md, then bin/score each (alone), reviewer for the
     killed round-3 runs (cons-e2-1, pp-c9-1, pp-d8-1, con-deny13-1, cons-d6-1). If the 2x112 r64 member penalty
