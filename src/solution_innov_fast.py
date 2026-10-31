@@ -8,6 +8,8 @@ model.onnx is the lean core from src/fast_innov.py (GRU layers, MatMul, Add). Tw
 sets alternate by row parity, each with its own IOBinding: the previous row's x is read from the
 other buffer and the GRUs write their next hidden states straight into the other buffer set, so there
 are no per-row copies or feed dicts. All state is reset whenever seq_ix changes.
+Optional output map (c-9, input_constants["postmap"] = {"b", "s"}): with c = (p0+p1)/2, d = (p0-p1)/2,
+p0' = s*tanh((c + b d)/s), p1' = s*tanh((c - b d)/s), i.e. p' = s*tanh(M p) (src/postmap.py).
 """
 import json
 import os
@@ -42,6 +44,14 @@ class PredictionModel:
         inv_sigma = np.asarray(k["inv_sigma"], dtype=np.float32)
         self.a, self.b, self.d = inv_sigma, phi * inv_sigma, c * inv_sigma
         self.lo, self.hi = np.float32(-k["e_clip"]), np.float32(k["e_clip"])
+        self.M = None
+        pm = k.get("postmap")
+        if pm is not None:
+            b, s = float(pm["b"]), pm["s"]
+            M = 0.5 * np.array([[1 + b, 1 - b], [1 - b, 1 + b]], dtype=np.float64)
+            self.s = None if s is None else np.float32(s)
+            self.M = (M if s is None else M / float(s)).astype(np.float32)
+            self.out = np.zeros(2, dtype=np.float32)
         s0, s1 = k["event_span"]
         self.starts = np.asarray(k["group_starts"], dtype=np.intp)
         nb = len(self.starts)
@@ -101,4 +111,11 @@ class PredictionModel:
         self.run(self.io[p])
         if not data_point.need_prediction:
             return None
-        return self.pred2.copy()
+        if self.M is None:
+            return self.pred2.copy()
+        out = self.out
+        np.dot(self.M, self.pred2, out=out)
+        if self.s is not None:
+            np.tanh(out, out=out)
+            np.multiply(out, self.s, out=out)
+        return out.copy()
