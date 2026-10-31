@@ -43,10 +43,12 @@ def read_core(path, nf, groups):
     return layers, init[mm.input[1]], init[bias], m.ir_version
 
 
-def build_graph(cores, n_in, ir_version=8):
+def build_graph(cores, n_in, ir_version=8, batch=1):
     """One graph running every core on the shared `features` input; prediction = mean of the heads,
     folded into one MatMul over the concatenated last hidden states. States are hidden_0..hidden_{n-1}
-    in core-major order."""
+    in core-major order. batch > 1 (e-5): features/states are [1, batch, .] (K masked views of the
+    row) and the last hidden states are averaged over the batch axis (ReduceMean) before the linear
+    head, which equals the mean of the K heads; prediction stays [1, 1, 2]."""
     f32 = TensorProto.FLOAT
     inits, nodes, ins, outs, last = [], [], [], [], []
     j = 0
@@ -60,10 +62,14 @@ def build_graph(cores, n_in, ir_version=8):
             node.attribute.extend(attrs)
             nodes.append(node)
             h = R.shape[-1]
-            ins.append(helper.make_tensor_value_info(f"hidden_{j}", f32, [1, 1, h]))
-            outs.append(helper.make_tensor_value_info(f"next_hidden_{j}", f32, [1, 1, h]))
+            ins.append(helper.make_tensor_value_info(f"hidden_{j}", f32, [1, batch, h]))
+            outs.append(helper.make_tensor_value_info(f"next_hidden_{j}", f32, [1, batch, h]))
             x = f"next_hidden_{j}"
             j += 1
+        if batch > 1:
+            nodes.append(helper.make_node("ReduceMean", [x], [f"hmean{c}"], axes=[1], keepdims=1,
+                                          name=f"batch_mean{c}"))
+            x = f"hmean{c}"
         last.append(x)
     Wh = np.concatenate([c[1] for c in cores], 0) / len(cores)
     bh = np.mean([c[2] for c in cores], 0)
@@ -73,7 +79,7 @@ def build_graph(cores, n_in, ir_version=8):
         last = ["hcat"]
     nodes += [helper.make_node("MatMul", [last[0], "Wh"], ["mm"], name="head_mm"),
               helper.make_node("Add", ["mm", "bh"], ["prediction"], name="head_add")]
-    ins.insert(0, helper.make_tensor_value_info("features", f32, [1, 1, n_in]))
+    ins.insert(0, helper.make_tensor_value_info("features", f32, [1, batch, n_in]))
     outs.insert(0, helper.make_tensor_value_info("prediction", f32, [1, 1, Wh.shape[-1]]))
     graph = helper.make_graph(nodes, "gru_innov_lean", ins, outs, inits)
     out = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 17)], ir_version=ir_version)
