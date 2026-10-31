@@ -74,6 +74,26 @@ def score_internal(model, X, y, idx, device):
     return float(np.mean([weighted_pearson_np(yy[..., k][fin[..., k]], pp[..., k][fin[..., k]]) for k in range(2)]))
 
 
+@torch.no_grad()
+def sam_perturb(model, rho):
+    """SAM ascent step (Foret et al. 2021): w += rho * g / ||g|| (global L2 norm over all grads).
+    Returns (param, saved w) pairs; sam_restore copies w back exactly."""
+    ps = [p for p in model.parameters() if p.grad is not None]
+    gnorm = torch.norm(torch.stack([p.grad.norm(2) for p in ps]), 2)
+    scale = rho / (gnorm + 1e-12)
+    saved = []
+    for p in ps:
+        saved.append((p, p.detach().clone()))
+        p.add_(p.grad * scale)
+    return saved
+
+
+@torch.no_grad()
+def sam_restore(saved):
+    for p, w in saved:
+        p.copy_(w)
+
+
 def fit(cfg, X, y, train_idx, val_idx=None, epochs=None, log=print, device="cuda"):
     """Train a model. If val_idx is given, keeps the best-val-epoch weights.
 
@@ -97,9 +117,10 @@ def fit(cfg, X, y, train_idx, val_idx=None, epochs=None, log=print, device="cuda
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=cfg["lr"], total_steps=total,
                                                 pct_start=cfg.get("warmup_frac", 0.05))
     best, best_state, best_epoch, hist = -1e9, None, epochs, []
+    sam_rho = float(cfg.get("sam_rho") or 0.0)
     for ep in range(1, epochs + 1):
         model.train()
-        t0, tot, n = time.time(), 0.0, 0
+        t0, tot, n, tot_sam = time.time(), 0.0, 0, 0.0
         for xb, yb, start in loader:
             xb = torch.from_numpy(xb).to(device, non_blocking=True)
             yb = torch.from_numpy(yb).to(device, non_blocking=True)
@@ -112,12 +133,22 @@ def fit(cfg, X, y, train_idx, val_idx=None, epochs=None, log=print, device="cuda
             loss = loss_fn(pred, yb, mask, cfg.get("loss", "mse"))
             opt.zero_grad(set_to_none=True)
             loss.backward()
+            if sam_rho:  # SAM: gradient at w + rho*g/||g||, applied at w
+                eps = sam_perturb(model, sam_rho)
+                opt.zero_grad(set_to_none=True)
+                pred2, _ = model(xb)
+                loss2 = loss_fn(pred2, yb, mask, cfg.get("loss", "mse"))
+                loss2.backward()
+                sam_restore(eps)
+                tot_sam += loss2.item()
             torch.nn.utils.clip_grad_norm_(model.parameters(), cfg.get("grad_clip", 1.0))
             opt.step()
             sched.step()
             tot += loss.item()
             n += 1
         rec = {"epoch": ep, "loss": tot / max(n, 1), "sec": time.time() - t0}
+        if sam_rho:
+            rec["loss_sam"] = tot_sam / max(n, 1)  # loss at the perturbed weights (sharpness = gap)
         if val_idx is not None and len(val_idx):
             rec["val_wp"] = score_internal(model, X, y, val_idx, device)
             if rec["val_wp"] > best:
