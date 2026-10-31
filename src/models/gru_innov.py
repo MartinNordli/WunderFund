@@ -23,14 +23,14 @@ NF = 112
 class InnovGRU(nn.Module):
     family = "rnn_gru"
 
-    def __init__(self, hidden=128, layers=2):
+    def __init__(self, hidden=128, layers=2, n_out=2):
         super().__init__()
         self.hidden, self.layers = hidden, layers
         self.register_buffer("phi", torch.zeros(NF))
         self.register_buffer("c", torch.zeros(NF))
         self.register_buffer("inv_sigma", torch.ones(NF))
         n_in = 2 * NF + len(EVENT_GROUPS)
-        self.gru = StackedGRU(n_in=n_in, hidden=hidden, layers=layers)
+        self.gru = StackedGRU(n_in=n_in, hidden=hidden, layers=layers, n_out=n_out)
 
     def fit_constants(self, X, idx, seed=0):
         k = fit_ar1(X, idx, seed=seed)
@@ -100,4 +100,4 @@ class StepWrapper(nn.Module):
 
 
 def build(cfg):
-    return InnovGRU(hidden=cfg.get("hidden", 128), layers=cfg.get("layers", 2))
+    return InnovGRU(hidden=cfg.get("hidden", 128), layers=cfg.get("layers", 2), n_out=cfg.get("n_out", 2))

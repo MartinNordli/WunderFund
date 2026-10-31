@@ -60,6 +60,17 @@ def full_indices(cfg, X, folds):
     return tr_idx, val_idx
 
 
+def fit_targets(cfg):
+    """d-7 student: the cross-fitted teacher targets [T0, T1, D0, D1] (src/distill.py), else None (raw y)."""
+    if not cfg.get("distill"):
+        return None
+    tpath = Path(cfg["distill"]["targets"])
+    done = json.loads(tpath.with_suffix(".done.json").read_text())
+    if not cfg.get("max_train_seqs") and sorted(done) != [str(k) for k in range(len(cfg["distill"]["train_folds"]))]:
+        raise RuntimeError(f"distill targets incomplete: halves done = {sorted(done)}")
+    return np.load(tpath, mmap_mode="r")
+
+
 def stage_fit(cfg, run_dir, log):
     tr = load_split("train")
     if cfg.get("full_labels") is not None:  # train + search/vault labels from $WF_LABELS (bin/train_full only)
@@ -72,7 +83,7 @@ def stage_fit(cfg, run_dir, log):
         tr_idx, val_idx = split_indices(cfg, tr["folds"])
         by_split = {"train": int(len(tr_idx))}
     t0 = time.time()
-    model, hist, best_epoch = fit(cfg, X, y, tr_idx, val_idx, log=log)
+    model, hist, best_epoch = fit(cfg, X, y, tr_idx, val_idx, log=log, y_fit=fit_targets(cfg))
     (run_dir / "ckpt").mkdir(exist_ok=True)
     torch.save(model.state_dict(), run_dir / "ckpt" / "model.pt")
     meta = {"config_hash": config_hash(cfg), "best_epoch": best_epoch, "history": hist,
@@ -133,7 +144,7 @@ def main():
         tr = load_split("train")
         tr_idx, val_idx = split_indices(cfg, tr["folds"])
         t0 = time.time()
-        fit(cfg, tr["X"], tr["y"], tr_idx, val_idx, log=log)
+        fit(cfg, tr["X"], tr["y"], tr_idx, val_idx, log=log, y_fit=fit_targets(cfg))
         log(f"probe ok in {time.time() - t0:.0f}s")
         return
     model = None
