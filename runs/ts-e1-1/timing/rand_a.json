@@ -1,0 +1,1 @@
+{"split": "search", "rows": [0], "n_seqs": 1, "workers": 1, "sec_per_seq": [2.1519260539207608], "us_per_row": 107.59630269603804, "init_s": 0.11637153080664575, "peak_rss_mb": 109.2578125, "errors": [], "deterministic": true}

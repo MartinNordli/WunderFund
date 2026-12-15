@@ -1,0 +1,32 @@
+{
+ "config_hash": "1bb45845def4",
+ "best_epoch": 1,
+ "history": [
+  {
+   "epoch": 1,
+   "loss": 2.539472758769989,
+   "sec": 3.518709659576416,
+   "val_wp": 0.1896022020769298,
+   "val_wp_heads": [
+    0.14241505328110204,
+    0.13806175023898504,
+    0.10124319874974266
+   ]
+  }
+ ],
+ "train_seqs": 128,
+ "train_seqs_by_split": {
+  "train": 128
+ },
+ "val_seqs": 64,
+ "fit_s": 19.462178707122803,
+ "family": "rnn_gru",
+ "val_wp_heads_final": [
+  0.14241505328110204,
+  0.13806175023898504,
+  0.10124319874974266
+ ],
+ "val_wp_mimo_mean_final": 0.1896022020769298,
+ "val_wp_collapsed_final": 0.18960220259097332,
+ "collapse_parity_max_abs": 5.364418029785156e-07
+}

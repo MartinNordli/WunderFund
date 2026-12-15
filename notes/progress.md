@@ -27,6 +27,12 @@
   ratio seen so far), or when the comparison is needed. xo-gm1-sig4-1 (expected ~0.654) is not submitted.
 
 ## Running
+- 2026-11-06 session (human: "du kan fortsette"). Host idun-login1 = LOGIN NODE, no Slurm allocation, no GPU
+  (nvidia-smi fails, also through bin/launch). GPU work (cons-crop-1 re-dispatch, any training) is BLOCKED until the
+  human starts the session inside a GPU allocation. 9 days to the deadline (2026-11-15).
+  Round 4 lenses a/b/e/deny were re-spawned, then STOPPED by the human before returning (human moves the session
+  to the GPU node). RESUME there: same steps as the 2026-10-31 resume note below (cons-crop-1 re-dispatch,
+  re-spawn all four round-4 lenses, novelty filter + selection).
 - 2026-10-31 session (Slurm 25849720, idun-07-06: 2 x A100 40GB, shared Xeon Gold 6248R, load ~20).
   HUMAN GOAL (2026-10-31): keep looping without stopping until a candidate has expected LB >= 0.66.
   TIMING CAVEAT: this node's CPU is ~2.4x slower than the 8470 reference, so bin/score us_per_row/constraints are

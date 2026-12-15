@@ -1,0 +1,1 @@
+{"model": "gru_innov_mimo", "hidden": 128, "layers": 2, "seed": 2, "epochs": 1, "max_train_seqs": 128, "batch_size": 32, "lr": 0.001, "weight_decay": 0.0, "loss": "wmse", "window": null, "val_seqs": 64, "grad_clip": 1.0, "warmup_frac": 0.05, "level_lambda": 0.5, "mimo_k": 3, "mimo_rho": 0.4}

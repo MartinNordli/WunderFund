@@ -1,0 +1,16 @@
+{
+ "config_hash": "3d721cada85d",
+ "best_epoch": 1,
+ "history": [
+  {
+   "epoch": 1,
+   "loss": 1.9936811923980713,
+   "sec": 1.241285800933838,
+   "val_wp": -0.008380255062854648
+  }
+ ],
+ "train_seqs": 64,
+ "val_seqs": 32,
+ "fit_s": 8.317940950393677,
+ "family": "rnn_gru"
+}

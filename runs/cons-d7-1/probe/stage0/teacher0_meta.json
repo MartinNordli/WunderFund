@@ -1,0 +1,27 @@
+{
+ "n_heldout": 64,
+ "gate_internal_val": {
+  "teacher_wp": 0.043609077749501055,
+  "parent_wp": 0.43821882379586163,
+  "gain": -0.39460974604636057,
+  "D_corr_absy": 0.002746649682755796,
+  "wmse_teacher": 1.8891963958740234,
+  "wmse_parent": 1.4053075313568115
+ },
+ "fit_s": 19.66106677055359,
+ "predict_write_s": 7.293750047683716,
+ "history": [
+  {
+   "epoch": 1,
+   "loss": 3.6430346965789795,
+   "sec": 2.8597328662872314,
+   "gate_teacher_wp": 0.043609077749501055,
+   "gate_parent_wp": 0.43821882379586163,
+   "gate_gain": -0.39460974604636057,
+   "gate_D_corr_absy": 0.002746649682755796,
+   "gate_wmse_teacher": 1.8891963958740234,
+   "gate_wmse_parent": 1.4053075313568115
+  }
+ ],
+ "teacher_cfg_hash": "aa3a484f1ccc"
+}

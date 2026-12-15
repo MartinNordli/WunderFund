@@ -1,0 +1,82 @@
+{
+ "n_heldout": 5722,
+ "gate_internal_val": {
+  "teacher_wp": 0.8464002030611517,
+  "parent_wp": 0.43821882379586163,
+  "gain": 0.4081813792652901,
+  "D_corr_absy": 0.663440156603193,
+  "wmse_teacher": 0.493298202753067,
+  "wmse_parent": 1.4053075313568115
+ },
+ "fit_s": 388.28099751472473,
+ "predict_write_s": 47.1935555934906,
+ "history": [
+  {
+   "epoch": 1,
+   "loss": 2.1813027729590733,
+   "sec": 175.25501418113708,
+   "gate_teacher_wp": 0.7684464633028789,
+   "gate_parent_wp": 0.43821882379586163,
+   "gate_gain": 0.3302276395070173,
+   "gate_D_corr_absy": 0.44058210142023857,
+   "gate_wmse_teacher": 0.7207594513893127,
+   "gate_wmse_parent": 1.4053075313568115
+  },
+  {
+   "epoch": 2,
+   "loss": 1.2459580307205518,
+   "sec": 24.127591848373413,
+   "gate_teacher_wp": 0.8212944842936816,
+   "gate_parent_wp": 0.43821882379586163,
+   "gate_gain": 0.38307566049781994,
+   "gate_D_corr_absy": 0.5717568557094186,
+   "gate_wmse_teacher": 0.5885602831840515,
+   "gate_wmse_parent": 1.4053075313568115
+  },
+  {
+   "epoch": 3,
+   "loss": 1.08418028652668,
+   "sec": 24.104645252227783,
+   "gate_teacher_wp": 0.8301992435338206,
+   "gate_parent_wp": 0.43821882379586163,
+   "gate_gain": 0.39198041973795894,
+   "gate_D_corr_absy": 0.6235851424977382,
+   "gate_wmse_teacher": 0.5431408882141113,
+   "gate_wmse_parent": 1.4053075313568115
+  },
+  {
+   "epoch": 4,
+   "loss": 1.0184944982330004,
+   "sec": 24.1806743144989,
+   "gate_teacher_wp": 0.8428527690113359,
+   "gate_parent_wp": 0.43821882379586163,
+   "gate_gain": 0.40463394521547424,
+   "gate_D_corr_absy": 0.653872483970179,
+   "gate_wmse_teacher": 0.5041897296905518,
+   "gate_wmse_parent": 1.4053075313568115
+  },
+  {
+   "epoch": 5,
+   "loss": 0.9847978522380193,
+   "sec": 24.096447706222534,
+   "gate_teacher_wp": 0.845883197253434,
+   "gate_parent_wp": 0.43821882379586163,
+   "gate_gain": 0.40766437345757234,
+   "gate_D_corr_absy": 0.6621652668835438,
+   "gate_wmse_teacher": 0.4948820471763611,
+   "gate_wmse_parent": 1.4053075313568115
+  },
+  {
+   "epoch": 6,
+   "loss": 0.9688384284575781,
+   "sec": 24.07642149925232,
+   "gate_teacher_wp": 0.8464002030611517,
+   "gate_parent_wp": 0.43821882379586163,
+   "gate_gain": 0.4081813792652901,
+   "gate_D_corr_absy": 0.663440156603193,
+   "gate_wmse_teacher": 0.493298202753067,
+   "gate_wmse_parent": 1.4053075313568115
+  }
+ ],
+ "teacher_cfg_hash": "9e4e101d95dd"
+}
