@@ -6,7 +6,7 @@ import numpy as np
 import torch
 
 from . import models
-from .data import WARMUP, BatchLoader
+from .data import WARMUP, BatchLoader, crop_mask
 
 CLIP = 2.0
 
@@ -107,7 +107,7 @@ def fit(cfg, X, y, train_idx, val_idx=None, epochs=None, log=print, device="cuda
     opt = torch.optim.AdamW(model.parameters(), lr=cfg["lr"], weight_decay=cfg.get("weight_decay", 0.0))
     epochs = epochs or cfg["epochs"]
     loader = BatchLoader(X, y, train_idx, cfg["batch_size"], shuffle=True, seed=cfg["seed"],
-                         window=cfg.get("window"))
+                         window=cfg.get("window"), crop=cfg.get("crop"))
     total = epochs * len(loader)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=cfg["lr"], total_steps=total,
                                                 pct_start=cfg.get("warmup_frac", 0.05))
@@ -118,11 +118,14 @@ def fit(cfg, X, y, train_idx, val_idx=None, epochs=None, log=print, device="cuda
         for xb, yb, start in loader:
             xb = torch.from_numpy(xb).to(device, non_blocking=True)
             yb = torch.from_numpy(yb).to(device, non_blocking=True)
-            steps = torch.arange(start, start + xb.shape[1], device=device)
-            mask = (steps >= WARMUP)
-            if cfg.get("window"):
-                mask = mask & (torch.arange(xb.shape[1], device=device) >= cfg.get("burn_in", WARMUP))
-            mask = mask[None].expand(xb.shape[0], -1)
+            if isinstance(start, np.ndarray):  # per-sequence crop starts (r4-crop)
+                mask = torch.from_numpy(crop_mask(start, xb.shape[1])).to(device)
+            else:
+                steps = torch.arange(start, start + xb.shape[1], device=device)
+                mask = (steps >= WARMUP)
+                if cfg.get("window"):
+                    mask = mask & (torch.arange(xb.shape[1], device=device) >= cfg.get("burn_in", WARMUP))
+                mask = mask[None].expand(xb.shape[0], -1)
             pred, _ = model(xb)
             loss = loss_fn(pred, yb, mask, cfg.get("loss", "mse"), cfg.get("level_lambda", 0.0))
             opt.zero_grad(set_to_none=True)

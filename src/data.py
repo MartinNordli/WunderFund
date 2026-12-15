@@ -121,6 +121,34 @@ def required_mask(n_steps: int = SEQ_LEN) -> np.ndarray:
     return np.arange(n_steps) >= WARMUP
 
 
+def crop_starts(rng, n, crop):
+    """n crop starts: 0 with prob crop['p_full'], else uniform integer in [1, crop['max_start']]."""
+    full = rng.random(n) < crop.get("p_full", 0.5)
+    s0 = rng.integers(1, crop.get("max_start", 10_000) + 1, size=n)
+    return np.where(full, 0, s0).astype(np.int64)
+
+
+def shift_to_start(X, y, s0):
+    """Row i of the batch becomes X[i, s0_i:] followed by zero padding (y: NaN padding), in place.
+    The window is a fresh sequence starting at s0_i: the model resets all state at row 0 of the batch,
+    and the padded tail (after the window) is causal-only and never supervised."""
+    T = X.shape[1]
+    for i, s in enumerate(s0):
+        if s:
+            X[i, :T - s] = X[i, s:].copy()
+            X[i, T - s:] = 0
+            if y is not None:
+                y[i, :T - s] = y[i, s:].copy()
+                y[i, T - s:] = np.nan
+    return X, y
+
+
+def crop_mask(s0, T, warmup=WARMUP):
+    """(B, T) bool: supervised rows of each cropped window = window rows >= warmup and < T - s0."""
+    r = np.arange(T)[None]
+    return (r >= warmup) & (r < T - np.asarray(s0)[:, None])
+
+
 class BatchLoader:
     """Yields (X, y) float32 batches of whole sequences from memmaps, prefetching in a thread.
 
@@ -128,11 +156,15 @@ class BatchLoader:
     step alignment information via the returned start offsets.
     """
 
-    def __init__(self, X, y, idx, batch_size, shuffle=True, seed=0, window=None, prefetch=3):
+    def __init__(self, X, y, idx, batch_size, shuffle=True, seed=0, window=None, prefetch=3, crop=None):
         self.X, self.y, self.idx = X, y, np.asarray(idx)
         self.bs, self.shuffle, self.window = batch_size, shuffle, window
         self.rng = np.random.default_rng(seed)
         self.prefetch = prefetch
+        # crop (r4-crop): per-sequence random start s0 (0 with prob p_full, else uniform in
+        # [1, max_start]), drawn from a separate RNG so the batch order matches the uncropped run.
+        self.crop = crop
+        self.crop_rng = np.random.default_rng([seed, 4242]) if crop else None
 
     def __len__(self):
         return (len(self.idx) + self.bs - 1) // self.bs
@@ -148,6 +180,11 @@ class BatchLoader:
                 s, sl = 0, slice(None)
             X = np.ascontiguousarray(self.X[b, sl])
             y = np.ascontiguousarray(self.y[b, sl]) if self.y is not None else None
+            if self.crop:
+                s0 = crop_starts(self.crop_rng, len(b), self.crop)
+                X, y = shift_to_start(X, y, s0)
+                yield X, y, s0
+                continue
             yield X, y, s
 
     def __iter__(self):
